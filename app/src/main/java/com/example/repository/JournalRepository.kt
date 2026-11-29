@@ -48,7 +48,10 @@ import kotlin.math.sin
 
 class JournalRepository(
     private val context: Context,
-    private val database: AppDatabase = AppDatabase.getInstance(context)
+    private val database: AppDatabase = AppDatabase.getInstance(context),
+    // The background semantic indexer is skipped by JVM tests, where ML Kit
+    // and the native models are not available; production always keeps it on.
+    private val semanticProcessingEnabled: Boolean = true
 ) {
     private val dao = database.journalDao()
     private val reminderDao = database.localReminderDao()
@@ -299,8 +302,10 @@ class JournalRepository(
         }
 
         // Trigger asynchronous background semantic pipeline
-        semanticScope.launch {
-            processSemanticIntelligence(entryId)
+        if (semanticProcessingEnabled) {
+            semanticScope.launch {
+                processSemanticIntelligence(entryId)
+            }
         }
 
         entryId
@@ -654,8 +659,10 @@ class JournalRepository(
             )
         )
         // Voice -> Memory: Asynchronously process semantic intelligence from transcript
-        semanticScope.launch {
-            processSemanticIntelligence(entryId)
+        if (semanticProcessingEnabled) {
+            semanticScope.launch {
+                processSemanticIntelligence(entryId)
+            }
         }
         id
     }

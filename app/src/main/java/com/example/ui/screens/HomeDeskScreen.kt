@@ -74,6 +74,8 @@ import coil.compose.AsyncImage
 import com.example.data.model.AudioRecordItem
 import com.example.data.model.EntityItem
 import com.example.data.model.EntityType
+import com.example.data.DeskTaskBoard
+import com.example.data.DeskTaskItem
 import com.example.data.model.EntryWithRelations
 import com.example.data.model.JournalEntry
 import com.example.semantic.DeskConnectionEngine
@@ -100,8 +102,8 @@ import java.util.Locale
  * Capture is the interface, as in Artefact: one + and one mic float at the
  * bottom. Both open a quick-capture panel right here, so a thought is saved
  * without leaving the desk; the mic starts dictating into that panel and the
- * assistant moved to a long press (and to the capture card) instead of being
- * a destination of its own.
+ * assistant moved to a long press (and to the panel) instead of being a
+ * destination of its own.
  */
 private enum class DeskShelf(val label: String) {
     TODO("Todo"),
@@ -110,18 +112,6 @@ private enum class DeskShelf(val label: String) {
     VOZ("Voz"),
     PERSONAS("Personas")
 }
-
-private data class DeskTask(
-    val entryId: Long,
-    val lineIndex: Int,
-    val text: String,
-    val sourceTitle: String,
-    /** Set when the task is a reminder created by Needle/the assistant. */
-    val reminderId: Long? = null,
-    val dueMillis: Long? = null
-)
-
-private val DESK_TASK_REGEX = Regex("^\\s*[-*+]\\s+\\[ ]\\s+(.+)$")
 
 private val DESK_PROMPTS = listOf(
     "¿Qué pregunta te ronda hoy?",
@@ -158,16 +148,25 @@ fun HomeDeskScreen(
     // reminders that Needle/assistant detection created from note text. The
     // card used to scan only `- [ ]`, so real reminders never showed up.
     val tasks = remember(active, reminders) {
-        reminders.map { reminder ->
-            DeskTask(
-                entryId = 0L,
-                lineIndex = -1,
-                text = reminder.title,
-                sourceTitle = reminder.category,
-                reminderId = reminder.id,
-                dueMillis = reminder.dueTimestamp
+        DeskTaskBoard.merge(
+            reminders = reminders.map { reminder ->
+                DeskTaskBoard.ReminderSource(
+                    id = reminder.id,
+                    title = reminder.title,
+                    category = reminder.category,
+                    dueMillis = reminder.dueTimestamp
+                )
+            },
+            checklists = DeskTaskBoard.checklistTasks(
+                active.map { item ->
+                    DeskTaskBoard.NoteSource(
+                        entryId = item.entry.id,
+                        title = item.entry.title,
+                        body = item.entry.body
+                    )
+                }
             )
-        } + collectDeskTasks(active)
+        )
     }
     val voiceNotes = remember(recent) {
         recent.filter { it.audioRecords.isNotEmpty() }.take(4)
@@ -240,16 +239,15 @@ fun HomeDeskScreen(
         onDispose { stopOwnDictation() }
     }
 
-    fun toggleDeskTask(task: DeskTask) {
-        val reminderId = task.reminderId
-        if (reminderId != null) {
-            viewModel.toggleReminder(reminderId, true)
-        } else {
-            viewModel.toggleChecklistLine(task.entryId, task.lineIndex)
+    fun toggleDeskTask(task: DeskTaskItem) {
+        when (val completion = DeskTaskBoard.completionFor(task)) {
+            is DeskTaskBoard.Reminder -> viewModel.toggleReminder(completion.reminderId, true)
+            is DeskTaskBoard.Checklist ->
+                viewModel.toggleChecklistLine(completion.entryId, completion.lineIndex)
         }
     }
 
-    fun openDeskTask(task: DeskTask) {
+    fun openDeskTask(task: DeskTaskItem) {
         if (task.entryId > 0L) onNavigateToDetail(task.entryId)
     }
 
@@ -713,7 +711,7 @@ private fun DeskCapturePanel(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Captura rápida",
+                    text = "Nueva nota",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
@@ -872,38 +870,6 @@ private fun DeskConnectionsBlock(
 }
 
 @Composable
-private fun DeskActionRow(icon: ImageVector, title: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp)
-        )
-    }
-}
-
-@Composable
 private fun DeskRecentCard(item: EntryWithRelations?, onClick: () -> Unit) {
     if (item == null) {
         DeskEmptyCard(
@@ -1010,9 +976,9 @@ private fun DeskNoteRow(item: EntryWithRelations, onClick: () -> Unit) {
 
 @Composable
 private fun DeskTasksCard(
-    tasks: List<DeskTask>,
-    onToggle: (DeskTask) -> Unit,
-    onOpen: (DeskTask) -> Unit,
+    tasks: List<DeskTaskItem>,
+    onToggle: (DeskTaskItem) -> Unit,
+    onOpen: (DeskTaskItem) -> Unit,
     maxVisible: Int
 ) {
     DeskCard(accent = NowBriefVitalsGreen) {
@@ -1063,7 +1029,7 @@ private fun DeskTasksCard(
                         )
                         val caption = listOfNotNull(
                             task.sourceTitle.takeIf { it.isNotBlank() },
-                            task.dueMillis?.let { deskTaskDue(it) }
+                            task.dueMillis?.let { DeskTaskBoard.dueLabel(it, System.currentTimeMillis()) }
                         ).joinToString(" · ")
                         if (caption.isNotBlank()) {
                             Text(
@@ -1299,27 +1265,6 @@ private fun DeskCircleAction(
 // Helpers
 // ---------------------------------------------------------------------------
 
-private fun collectDeskTasks(entries: List<EntryWithRelations>, maxItems: Int = 18): List<DeskTask> {
-    val out = mutableListOf<DeskTask>()
-    entries.forEach { item ->
-        if (out.size >= maxItems) return out
-        item.entry.body.lineSequence().forEachIndexed { index, line ->
-            val match = DESK_TASK_REGEX.find(line)
-            if (match != null && out.size < maxItems) {
-                out.add(
-                    DeskTask(
-                        entryId = item.entry.id,
-                        lineIndex = index,
-                        text = match.groupValues[1].trim(),
-                        sourceTitle = item.entry.title
-                    )
-                )
-            }
-        }
-    }
-    return out
-}
-
 private fun deskRelative(millis: Long): String {
     val diffMinutes = ((System.currentTimeMillis() - millis) / 60_000L).coerceAtLeast(0)
     return when {
@@ -1329,19 +1274,6 @@ private fun deskRelative(millis: Long): String {
         diffMinutes < 2_880 -> "ayer"
         diffMinutes < 10_080 -> "hace ${diffMinutes / 1_440} días"
         else -> SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(millis))
-    }
-}
-
-private fun deskTaskDue(dueMillis: Long): String {
-    val cal = Calendar.getInstance().apply { timeInMillis = dueMillis }
-    val today = Calendar.getInstance()
-    val sameDay = cal.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
-        cal.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)
-    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(dueMillis))
-    return when {
-        dueMillis < System.currentTimeMillis() - 60_000L -> "vencida · $time"
-        sameDay -> "hoy · $time"
-        else -> SimpleDateFormat("d MMM · HH:mm", Locale.getDefault()).format(Date(dueMillis))
     }
 }
 

@@ -44,22 +44,23 @@ object NoteAudioMaker {
             return@withContext Result(null, "", 0L, "", "La nota está vacía.")
         }
 
-        val language = SpokenLanguageDetector.detect(text)
-            .takeIf { it in SpokenLanguageDetector.SUPPORTED } ?: "es"
+        val downloaded = SpokenLanguageDetector.SUPPORTED
+            .filter { KittenTtsModelStore.isDownloaded(context, it) }
+            .toSet()
+        val plan = NoteAudioPlanner.plan(
+            text = text,
+            storedVoice = KittenTtsModelStore.voice(context),
+            kittenSelected = KittenTtsModelStore.isKittenSelected(context),
+            kittenBlocked = KittenTtsModelStore.isNativeEngineBlocked(context),
+            downloadedLanguages = downloaded
+        )
+        val language = plan.language
         val dir = File(context.filesDir, "audio_recordings").apply { mkdirs() }
         val file = File(dir, "note_${System.currentTimeMillis()}.wav")
 
-        val kittenSelected = KittenTtsModelStore.isKittenSelected(context)
-        if (kittenSelected &&
-            !KittenTtsModelStore.isNativeEngineBlocked(context) &&
-            KittenTtsModelStore.isDownloaded(context, language)
-        ) {
-            val storedVoice = KittenTtsModelStore.voice(context)
-            val voice = if (KittenTtsCatalog.languageOfVoice(storedVoice) == language) {
-                storedVoice
-            } else {
-                KittenTtsCatalog.voices(language).first().key
-            }
+        if (plan.engine == NoteAudioPlanner.Engine.KITTEN) {
+            val voice = plan.voiceKey
+                ?: KittenTtsCatalog.voices(language).first().key
             val duration = try {
                 KittenTtsEngine.synthesizeToWav(
                     context = context,
@@ -72,14 +73,14 @@ object NoteAudioMaker {
             } catch (_: Throwable) {
                 null
             }
-            if (duration != null && duration > 0L && file.length() > 44L) {
+            if (duration != null && duration > 0L && file.length() > WavWriter.HEADER_BYTES) {
                 return@withContext Result(file, language, duration, "KittenTTS 2")
             }
             file.delete()
         }
 
         val systemOk = systemSynthesize(context, text, language, file)
-        if (systemOk == true && file.length() > 44L) {
+        if (systemOk == true && file.length() > WavWriter.HEADER_BYTES) {
             Result(file, language, wavDurationMs(file), "voz del sistema")
         } else {
             file.delete()

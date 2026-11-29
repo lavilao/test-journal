@@ -8,9 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.example.tts.WavWriter
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -100,14 +99,14 @@ object KittenTtsEngine {
 
         val written = withContext(Dispatchers.IO) {
             try {
-                writeWav(output, pieces, totalSamples)
+                WavWriter.write(output, pieces, KittenTtsCatalog.SAMPLE_RATE)
                 true
             } catch (_: Throwable) {
                 false
             }
         }
         if (!written) return@withLock null
-        totalSamples * 1000L / KittenTtsCatalog.SAMPLE_RATE
+        WavWriter.durationMs(totalSamples, KittenTtsCatalog.SAMPLE_RATE)
     }
 
     suspend fun speak(
@@ -354,44 +353,6 @@ object KittenTtsEngine {
             } catch (_: InterruptedException) {
                 return
             }
-        }
-    }
-
-    /** Writes the synthesized floats as a mono 16-bit PCM WAV. */
-    private fun writeWav(output: File, pieces: List<FloatArray>, totalSamples: Int) {
-        output.parentFile?.mkdirs()
-        val dataBytes = totalSamples * 2
-        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
-        header.put("RIFF".toByteArray(Charsets.US_ASCII))
-        header.putInt(36 + dataBytes)
-        header.put("WAVE".toByteArray(Charsets.US_ASCII))
-        header.put("fmt ".toByteArray(Charsets.US_ASCII))
-        header.putInt(16)
-        header.putShort(1) // PCM
-        header.putShort(1) // mono
-        header.putInt(KittenTtsCatalog.SAMPLE_RATE)
-        header.putInt(KittenTtsCatalog.SAMPLE_RATE * 2)
-        header.putShort(2) // block align
-        header.putShort(16) // bits per sample
-        header.put("data".toByteArray(Charsets.US_ASCII))
-        header.putInt(dataBytes)
-
-        output.outputStream().buffered(64 * 1024).use { out ->
-            out.write(header.array())
-            val buffer = ByteArray(8192)
-            var used = 0
-            for (piece in pieces) {
-                for (sample in piece) {
-                    val value = (sample.coerceIn(-1f, 1f) * 32767f).roundToInt()
-                    buffer[used++] = (value and 0xFF).toByte()
-                    buffer[used++] = ((value shr 8) and 0xFF).toByte()
-                    if (used == buffer.size) {
-                        out.write(buffer)
-                        used = 0
-                    }
-                }
-            }
-            if (used > 0) out.write(buffer, 0, used)
         }
     }
 
