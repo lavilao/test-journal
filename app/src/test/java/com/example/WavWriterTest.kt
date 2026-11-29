@@ -84,7 +84,7 @@ class WavWriterTest {
             val totalSamples = first.size + second.size
             val bytes = file.readBytes()
 
-            assertEquals(WavWriter.HEADER_BYTES + totalSamples * 2, file.length())
+            assertEquals((WavWriter.HEADER_BYTES + totalSamples * 2).toLong(), file.length())
             assertEquals("RIFF", ascii(bytes, 0, 4))
             assertEquals("WAVE", ascii(bytes, 8, 4))
             assertEquals("data", ascii(bytes, 36, 4))

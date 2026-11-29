@@ -45,6 +45,7 @@ object TaskDateParser {
     fun parse(text: String, now: Long = System.currentTimeMillis()): Long? {
         val lower = text.lowercase(Locale.ROOT)
         val normalized = lower
+            .replace('ñ', 'n')
             .replace('á', 'a')
             .replace('é', 'e')
             .replace('í', 'i')
