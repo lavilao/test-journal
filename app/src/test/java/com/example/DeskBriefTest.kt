@@ -33,7 +33,8 @@ class DeskBriefTest {
         val brief = DeskBriefEngine.build(entries, openTasks = 2, now = now)
 
         assertEquals("Ayer escribiste 2 notas", brief.headline)
-        assertTrue(brief.lines.first().text.contains("Reunión con Ana"))
+        // The most recently updated note of yesterday leads the brief.
+        assertTrue(brief.lines.first().text.contains("Compra semanal"))
         assertTrue(brief.lines.first().text.contains("y 1 más"))
         assertTrue(brief.lines.any { it.text.contains("2 tareas abiertas") })
     }
