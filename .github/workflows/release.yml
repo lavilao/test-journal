@@ -65,7 +65,52 @@ jobs:
       # (AGP 9 defaults to debug only, whose KSP task crashes headless in CI),
       # so the release unit-test task is the one that runs them.
       - name: Run JVM unit tests
-        run: ./gradlew :app:testReleaseUnitTest --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:testReleaseUnitTest --stacktrace 2>&1 | tee /tmp/unit-tests.log
+
+      # The test report is uploaded, but reading the raw log needs admin
+      # rights. Emitting the compiler errors and failing tests as check
+      # annotations keeps failures diagnosable from the API alone.
+      - name: Publish unit test failures
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, re, xml.etree.ElementTree as ET
+
+          emitted = 0
+          try:
+              log = open('/tmp/unit-tests.log', encoding='utf-8', errors='replace')
+          except OSError:
+              log = []
+          for line in log:
+              match = re.match(r'^e: file:///(.+?):(\d+):(\d+) (.*)$', line.strip())
+              if match is None or emitted >= 10:
+                  continue
+              path, number, column, message = match.groups()
+              located = re.search(r'(app/src/.+|\.github/.+)$', path)
+              path = located.group(1) if located else path
+              print(f'::error file={path},line={number},col={column}::{message}')
+              emitted += 1
+
+          for report in glob.glob('app/build/test-results/**/*.xml', recursive=True):
+              try:
+                  root = ET.parse(report).getroot()
+              except Exception:
+                  continue
+              for case in root.iter('testcase'):
+                  for tag in ('failure', 'error'):
+                      for node in case.findall(tag):
+                          if emitted >= 10:
+                              break
+                          details = (node.get('message') or node.text or '').strip().splitlines()
+                          message = details[0][:400] if details else 'failed'
+                          print(f"::error title={case.get('classname')}.{case.get('name')}::{message}")
+                          emitted += 1
+
+          if emitted == 0:
+              print('::error title=unit tests::failed without parsable details')
+          PY
 
       - name: Upload unit test report
         if: always()
