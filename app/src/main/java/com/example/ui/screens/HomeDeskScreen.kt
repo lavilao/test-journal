@@ -75,6 +75,7 @@ import com.example.data.model.AudioRecordItem
 import com.example.data.model.EntityItem
 import com.example.data.model.EntityType
 import com.example.data.DeskTaskBoard
+import com.example.data.DeskTaskCompletion
 import com.example.data.DeskTaskItem
 import com.example.data.model.EntryWithRelations
 import com.example.data.model.JournalEntry
@@ -241,8 +242,8 @@ fun HomeDeskScreen(
 
     fun toggleDeskTask(task: DeskTaskItem) {
         when (val completion = DeskTaskBoard.completionFor(task)) {
-            is DeskTaskBoard.Reminder -> viewModel.toggleReminder(completion.reminderId, true)
-            is DeskTaskBoard.Checklist ->
+            is DeskTaskCompletion.Reminder -> viewModel.toggleReminder(completion.reminderId, true)
+            is DeskTaskCompletion.Checklist ->
                 viewModel.toggleChecklistLine(completion.entryId, completion.lineIndex)
         }
     }
