@@ -23,6 +23,7 @@ object WidgetConfig {
         Module("event", "Calendario", "Próximo evento con cuenta atrás"),
         Module("steps", "Pasos", "Pasos de hoy y progreso a la meta"),
         Module("task", "Tareas", "Próxima tarea pendiente"),
+        Module("note", "Nota reciente", "La última nota que escribiste, igual que en el escritorio"),
         Module("system", "Batería y alarma", "Nivel de batería y próxima alarma"),
         Module("news", "Noticias", "Titular más reciente de tus fuentes")
     )

@@ -22,6 +22,16 @@ sealed interface DeskTaskCompletion {
     data class Checklist(val entryId: Long, val lineIndex: Int) : DeskTaskCompletion
 }
 
+/** The desk groups tasks by when they are due. */
+enum class TaskBucket(val label: String) {
+    OVERDUE("Atrasadas"),
+    TODAY("Hoy"),
+    SOON("Pronto"),
+    NONE("Sin fecha")
+}
+
+data class DeskTaskGroup(val bucket: TaskBucket, val tasks: List<DeskTaskItem>)
+
 /**
  * The desk task card used to scan only `- [ ]` lines, so tasks that Needle
  * detected in a note and stored as reminders never appeared. This merges both
@@ -43,25 +53,51 @@ object DeskTaskBoard {
         val dueMillis: Long
     )
 
-    fun checklistTasks(notes: List<NoteSource>, maxItems: Int = 18): List<DeskTaskItem> {
+    fun checklistTasks(
+        notes: List<NoteSource>,
+        maxItems: Int = 18,
+        now: Long = System.currentTimeMillis()
+    ): List<DeskTaskItem> {
         val out = mutableListOf<DeskTaskItem>()
         notes.forEach { note ->
             if (out.size >= maxItems) return out
             note.body.lineSequence().forEachIndexed { index, line ->
                 val match = CHECKLIST.find(line)
                 if (match != null && out.size < maxItems) {
+                    val text = match.groupValues[1].trim()
                     out.add(
                         DeskTaskItem(
                             entryId = note.entryId,
                             lineIndex = index,
-                            text = match.groupValues[1].trim(),
-                            sourceTitle = note.title
+                            text = text,
+                            sourceTitle = note.title,
+                            dueMillis = TaskDateParser.parse(text, now)
                         )
                     )
                 }
             }
         }
         return out
+    }
+
+    fun bucketOf(task: DeskTaskItem, now: Long): TaskBucket {
+        val due = task.dueMillis ?: return TaskBucket.NONE
+        if (due < now - 60_000L) return TaskBucket.OVERDUE
+        val dueDay = Calendar.getInstance().apply { timeInMillis = due }
+        val today = Calendar.getInstance().apply { timeInMillis = now }
+        val sameDay = dueDay.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
+            dueDay.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)
+        return if (sameDay) TaskBucket.TODAY else TaskBucket.SOON
+    }
+
+    /** Overdue first, then today, then upcoming, then undated. */
+    fun group(tasks: List<DeskTaskItem>, now: Long): List<DeskTaskGroup> {
+        val buckets = tasks.groupBy { bucketOf(it, now) }
+        return listOf(TaskBucket.OVERDUE, TaskBucket.TODAY, TaskBucket.SOON, TaskBucket.NONE)
+            .mapNotNull { bucket ->
+                val items = buckets[bucket]?.sortedBy { it.dueMillis ?: Long.MAX_VALUE }
+                if (items.isNullOrEmpty()) null else DeskTaskGroup(bucket, items)
+            }
     }
 
     fun merge(

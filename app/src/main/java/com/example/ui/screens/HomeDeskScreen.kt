@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -36,21 +37,27 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,12 +81,19 @@ import coil.compose.AsyncImage
 import com.example.data.model.AudioRecordItem
 import com.example.data.model.EntityItem
 import com.example.data.model.EntityType
+import com.example.data.DeskCardCatalog
+import com.example.data.DeskLayout
+import com.example.data.DeskLayoutPreferences
 import com.example.data.DeskTaskBoard
 import com.example.data.DeskTaskCompletion
 import com.example.data.DeskTaskItem
 import com.example.data.model.EntryWithRelations
 import com.example.data.model.JournalEntry
+import com.example.media.PlaybackState
+import com.example.semantic.BriefEntry
+import com.example.semantic.DeskBrief
 import com.example.semantic.DeskConnectionEngine
+import com.example.tts.NoteNarrator
 import com.example.ui.components.GlassLabel
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.theme.AmberNode
@@ -89,6 +103,7 @@ import com.example.ui.theme.SoftSage
 import com.example.ui.theme.TerracottaAccent
 import com.example.viewmodel.JournalViewModel
 import com.example.viewmodel.MainNavTab
+import com.example.widget.WidgetConfig
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -113,16 +128,6 @@ private enum class DeskShelf(val label: String) {
     VOZ("Voz"),
     PERSONAS("Personas")
 }
-
-private val DESK_PROMPTS = listOf(
-    "¿Qué pregunta te ronda hoy?",
-    "Escribe una idea que no quieras perder.",
-    "¿Qué aprendiste ayer que hoy aplicas?",
-    "Una decisión que llevas aplazando…",
-    "¿A quién deberías escribirle hoy?",
-    "El detalle pequeño que hizo bien el día.",
-    "¿Qué estás evitando mirar de frente?"
-)
 
 @Composable
 fun HomeDeskScreen(
@@ -175,12 +180,57 @@ fun HomeDeskScreen(
     val people = remember(entities) { entities.sortedByDescending { it.mentionCount }.take(6) }
     val memory = memories.firstOrNull()
 
+    // Feature 5: the brief is computed from what is stored today — yesterday's
+    // notes, what is still open and the note left unfinished — not a prompt.
+    val brief = remember(active, tasks.size) {
+        DeskBrief.build(
+            entries = active.map { item ->
+                BriefEntry(
+                    entryId = item.entry.id,
+                    title = item.entry.title,
+                    body = item.entry.body,
+                    journalDate = item.entry.journalDate,
+                    updatedAt = item.entry.updatedAt,
+                    wordCount = item.entry.wordCount,
+                    status = item.entry.status
+                )
+            },
+            openTasks = tasks.size
+        )
+    }
+    // Feature 13: notes shared from other apps carry the "compartido" tag, so
+    // the desk shows the same content the share sheet created.
+    val shared = remember(active) {
+        active.filter { item ->
+            item.tags.any { tag -> tag.name.equals("compartido", ignoreCase = true) }
+        }
+            .sortedByDescending { it.entry.updatedAt }
+            .take(3)
+    }
+    val deskLayout by DeskLayoutPreferences.layout.collectAsState()
+    var customizeOpen by rememberSaveable { mutableStateOf(false) }
+
     var shelfLabel by rememberSaveable { mutableStateOf(DeskShelf.TODO.label) }
     val shelf = DeskShelf.values().firstOrNull { it.label == shelfLabel } ?: DeskShelf.TODO
 
     val context = LocalContext.current
     val isDictating by viewModel.isDictating.collectAsState()
     val partialTranscript by viewModel.partialTranscript.collectAsState()
+
+    // Feature 9: read the latest note out loud from the desk, hands-free.
+    LaunchedEffect(context) { DeskLayoutPreferences.ensureLoaded(context) }
+    val narrator = remember { NoteNarrator(context) }
+    val narrationState by narrator.state.collectAsState()
+    val narrationError by narrator.error.collectAsState()
+    DisposableEffect(narrator) {
+        onDispose { narrator.close() }
+    }
+    LaunchedEffect(narrationError) {
+        narrationError?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            narrator.clearError()
+        }
+    }
 
     // Quick capture: write or dictate without leaving the desk, and save only
     // when you decide to. The draft lives in the ViewModel, so opening a
@@ -191,6 +241,8 @@ fun HomeDeskScreen(
     val captureText by viewModel.quickCaptureText.collectAsState()
     val connections by viewModel.deskConnections.collectAsState()
     var ownDictation by remember { mutableStateOf(false) }
+    val playbackState by viewModel.playbackState.collectAsState()
+    val playingPath by viewModel.currentPlayingPath.collectAsState()
 
     fun startCaptureDictation() {
         ownDictation = true
@@ -252,6 +304,83 @@ fun HomeDeskScreen(
         if (task.entryId > 0L) onNavigateToDetail(task.entryId)
     }
 
+    // Feature 6: one tap turns a dated checklist line into a system reminder.
+    fun remindTask(task: DeskTaskItem) {
+        val due = task.dueMillis ?: return
+        viewModel.addReminder(
+            title = task.text.take(120),
+            category = "Tarea",
+            dueTimestamp = due
+        )
+    }
+
+    // Feature 7: the user's own card order drives both columns.
+    @Composable
+    fun TodoSlot(id: String) {
+        when (id) {
+            "brief" -> DeskBriefCard(
+                brief = brief,
+                onOpenEntry = onNavigateToDetail,
+                onWrite = onNavigateToNewEntry
+            )
+            "recent" -> DeskRecentCard(
+                item = latest,
+                narrating = narrationState != NoteNarrator.State.IDLE,
+                onNarrate = {
+                    narrator.toggle(
+                        listOfNotNull(latest?.entry?.title, latest?.entry?.body)
+                            .joinToString(". ")
+                    )
+                },
+                onClick = { latest?.let { onNavigateToDetail(it.entry.id) } }
+            )
+            "tasks" -> DeskTasksCard(
+                tasks = tasks,
+                onToggle = { task -> toggleDeskTask(task) },
+                onOpen = { task -> openDeskTask(task) },
+                onRemind = { task -> remindTask(task) },
+                maxVisible = 4
+            )
+            "voice" -> voiceNotes.firstOrNull()?.let { note ->
+                val path = note.audioRecords.first().filePath
+                DeskVoiceCard(
+                    note = note,
+                    playing = playingPath == path && playbackState == PlaybackState.PLAYING,
+                    onPlayToggle = {
+                        if (playingPath == path && playbackState == PlaybackState.PLAYING) {
+                            viewModel.stopAudio()
+                        } else {
+                            viewModel.playAudio(path)
+                        }
+                    },
+                    onClick = { onNavigateToDetail(note.entry.id) }
+                )
+            }
+            "people" -> if (people.isNotEmpty()) {
+                DeskPeopleCard(
+                    people = people.take(3),
+                    onClick = { entity ->
+                        viewModel.selectEntity(entity.id)
+                        viewModel.selectTab(MainNavTab.ENTITIES)
+                    }
+                )
+            }
+            "onThisDay" -> memory?.let { old ->
+                DeskOnThisDayCard(entry = old, onClick = { onNavigateToDetail(old.id) })
+            }
+            "glance" -> DeskGlanceCard(
+                modules = WidgetConfig.enabledModules(context).mapNotNull { moduleId ->
+                    WidgetConfig.MODULES.firstOrNull { it.id == moduleId }?.label
+                },
+                noteTitle = latest?.entry?.title?.takeIf { it.isNotBlank() },
+                onClick = onOpenSettings
+            )
+            "shared" -> if (shared.isNotEmpty()) {
+                DeskSharedCard(entries = shared, onClick = onNavigateToDetail)
+            }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -267,7 +396,8 @@ fun HomeDeskScreen(
                         .joinToString(" · ")
                 },
                 onSearch = { viewModel.selectTab(MainNavTab.BUSCAR) },
-                onSettings = onOpenSettings
+                onSettings = onOpenSettings,
+                onCustomize = { customizeOpen = true }
             )
 
             Spacer(modifier = Modifier.height(18.dp))
@@ -281,52 +411,39 @@ fun HomeDeskScreen(
 
             when (shelf) {
                 DeskShelf.TODO -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Text(
+                        text = "Mantén pulsado el título para ordenar u ocultar tarjetas.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
+                    val visibleCards = deskLayout.visibleIds()
+                    if (visibleCards.isEmpty()) {
+                        DeskEmptyCard(
+                            title = "Escritorio vacío",
+                            body = "Mantén pulsado el título y activa al menos una tarjeta.",
+                            onClick = { customizeOpen = true }
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            DeskThoughtCard(
-                                prompt = DESK_PROMPTS[dayOfYear() % DESK_PROMPTS.size],
-                                dateLabel = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
-                                    .format(Date()),
-                                onClick = onNavigateToNewEntry
-                            )
-                            DeskRecentCard(
-                                item = latest,
-                                onClick = { latest?.let { onNavigateToDetail(it.entry.id) } }
-                            )
-                            memory?.let { old ->
-                                DeskOnThisDayCard(
-                                    entry = old,
-                                    onClick = { onNavigateToDetail(old.id) }
-                                )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                visibleCards
+                                    .filterIndexed { index, _ -> index % 2 == 0 }
+                                    .forEach { id -> TodoSlot(id) }
                             }
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            DeskTasksCard(
-                                tasks = tasks,
-                                onToggle = { task -> toggleDeskTask(task) },
-                                onOpen = { task -> openDeskTask(task) },
-                                maxVisible = 4
-                            )
-                            voiceNotes.firstOrNull()?.let { note ->
-                                DeskVoiceCard(note = note, onClick = { onNavigateToDetail(note.entry.id) })
-                            }
-                            if (people.isNotEmpty()) {
-                                DeskPeopleCard(
-                                    people = people.take(3),
-                                    onClick = { entity ->
-                                        viewModel.selectEntity(entity.id)
-                                        viewModel.selectTab(MainNavTab.ENTITIES)
-                                    }
-                                )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                visibleCards
+                                    .filterIndexed { index, _ -> index % 2 == 1 }
+                                    .forEach { id -> TodoSlot(id) }
                             }
                         }
                     }
@@ -336,6 +453,13 @@ fun HomeDeskScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         DeskRecentCard(
                             item = latest,
+                            narrating = narrationState != NoteNarrator.State.IDLE,
+                            onNarrate = {
+                                narrator.toggle(
+                                    listOfNotNull(latest?.entry?.title, latest?.entry?.body)
+                                        .joinToString(". ")
+                                )
+                            },
                             onClick = { latest?.let { onNavigateToDetail(it.entry.id) } }
                         )
                         if (recent.size > 1) {
@@ -360,6 +484,7 @@ fun HomeDeskScreen(
                             tasks = tasks,
                             onToggle = { task -> toggleDeskTask(task) },
                             onOpen = { task -> openDeskTask(task) },
+                            onRemind = { task -> remindTask(task) },
                             maxVisible = 12
                         )
                         DeskStatsCard(
@@ -380,7 +505,22 @@ fun HomeDeskScreen(
                             )
                         } else {
                             voiceNotes.forEach { note ->
-                                DeskVoiceCard(note = note, onClick = { onNavigateToDetail(note.entry.id) })
+                                val path = note.audioRecords.first().filePath
+                                DeskVoiceCard(
+                                    note = note,
+                                    playing = playingPath == path &&
+                                        playbackState == PlaybackState.PLAYING,
+                                    onPlayToggle = {
+                                        if (playingPath == path &&
+                                            playbackState == PlaybackState.PLAYING
+                                        ) {
+                                            viewModel.stopAudio()
+                                        } else {
+                                            viewModel.playAudio(path)
+                                        }
+                                    },
+                                    onClick = { onNavigateToDetail(note.entry.id) }
+                                )
                             }
                         }
                     }
@@ -483,6 +623,16 @@ fun HomeDeskScreen(
                     .padding(bottom = 92.dp)
             )
         }
+
+        if (customizeOpen) {
+            DeskLayoutDialog(
+                layout = deskLayout,
+                onMove = { id, delta -> DeskLayoutPreferences.move(context, id, delta) },
+                onToggle = { id, visible -> DeskLayoutPreferences.setHidden(context, id, !visible) },
+                onReset = { DeskLayoutPreferences.reset(context) },
+                onDismiss = { customizeOpen = false }
+            )
+        }
     }
 }
 
@@ -490,8 +640,14 @@ fun HomeDeskScreen(
 // Header and shelves
 // ---------------------------------------------------------------------------
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DeskHeader(weatherLine: String?, onSearch: () -> Unit, onSettings: () -> Unit) {
+private fun DeskHeader(
+    weatherLine: String?,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
+    onCustomize: () -> Unit
+) {
     val now = remember { Calendar.getInstance() }
     val greeting = when (now.get(Calendar.HOUR_OF_DAY)) {
         in 6..11 -> "Buenos días"
@@ -502,7 +658,13 @@ private fun DeskHeader(weatherLine: String?, onSearch: () -> Unit, onSettings: (
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .combinedClickable(onClick = {}, onLongClick = onCustomize)
+                .testTag("desk_customize_target")
+        ) {
             Text(
                 text = greeting,
                 style = MaterialTheme.typography.labelMedium,
@@ -652,29 +814,194 @@ private fun DeskCard(
 }
 
 @Composable
-private fun DeskThoughtCard(prompt: String, dateLabel: String, onClick: () -> Unit) {
-    DeskCard(accent = MaterialTheme.colorScheme.primary, onClick = onClick) {
-        GlassLabel(
-            text = "Pensamiento del día",
-            accent = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.height(12.dp))
+private fun DeskBriefCard(
+    brief: DeskBrief,
+    onOpenEntry: (Long) -> Unit,
+    onWrite: () -> Unit
+) {
+    DeskCard(accent = MaterialTheme.colorScheme.primary) {
+        GlassLabel(text = "Brief de hoy", accent = MaterialTheme.colorScheme.primary)
+        Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = prompt,
+            text = brief.headline,
             style = MaterialTheme.typography.titleLarge.copy(
                 fontWeight = FontWeight.Bold,
-                fontSize = 22.sp,
-                lineHeight = 27.sp
+                fontSize = 21.sp,
+                lineHeight = 26.sp
             ),
             color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        brief.lines.forEach { line ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .then(
+                        if (line.entryId != null) {
+                            Modifier.clickable { onOpenEntry(line.entryId) }
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .padding(vertical = 5.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Text(text = line.emoji, fontSize = 13.sp)
+                Spacer(modifier = Modifier.width(7.dp))
+                Text(
+                    text = line.text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        TextButton(
+            onClick = onWrite,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+        ) {
+            Text("Escribir ahora", style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+/** Feature 13: the desk mirrors the widget modules instead of inventing its own. */
+@Composable
+private fun DeskGlanceCard(modules: List<String>, noteTitle: String?, onClick: () -> Unit) {
+    DeskCard(accent = MaterialTheme.colorScheme.tertiary, onClick = onClick) {
+        GlassLabel(text = "Tu widget", accent = MaterialTheme.colorScheme.tertiary)
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = dateLabel,
-            style = MaterialTheme.typography.labelSmall,
+            text = if (modules.isEmpty()) "Sin módulos activos" else modules.joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+        noteTitle?.let { title ->
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Nota reciente: «$title»",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Mismos datos que el widget At a Glance · toca para configurar",
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+@Composable
+private fun DeskSharedCard(entries: List<EntryWithRelations>, onClick: (Long) -> Unit) {
+    DeskCard(accent = SoftSage) {
+        GlassLabel(text = "Compartido contigo", accent = SoftSage)
+        Spacer(modifier = Modifier.height(6.dp))
+        entries.forEach { item ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onClick(item.entry.id) }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = item.entry.iconEmoji.ifBlank { "📄" }, fontSize = 15.sp)
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.entry.title.ifBlank { "Sin título" },
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = deskRelative(item.entry.updatedAt),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Feature 7: long press on the title opens this, and every change is saved. */
+@Composable
+private fun DeskLayoutDialog(
+    layout: DeskLayout,
+    onMove: (String, Int) -> Unit,
+    onToggle: (String, Boolean) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("desk_layout_dialog"),
+        title = { Text("Tu escritorio") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Ordénalas con las flechas y apaga las que no uses. El orden se guarda en este teléfono.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                layout.order.forEachIndexed { index, id ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = DeskCardCatalog.label(id),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = { onMove(id, -1) },
+                            enabled = index > 0,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.KeyboardArrowUp,
+                                contentDescription = "Subir ${DeskCardCatalog.label(id)}",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = { onMove(id, 1) },
+                            enabled = index < layout.order.lastIndex,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.KeyboardArrowDown,
+                                contentDescription = "Bajar ${DeskCardCatalog.label(id)}",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Switch(
+                            checked = !layout.isHidden(id),
+                            onCheckedChange = { visible -> onToggle(id, visible) },
+                            modifier = Modifier.testTag("desk_layout_toggle_$id")
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Listo") } },
+        dismissButton = { TextButton(onClick = onReset) { Text("Restablecer") } }
+    )
 }
 
 /**
@@ -871,7 +1198,12 @@ private fun DeskConnectionsBlock(
 }
 
 @Composable
-private fun DeskRecentCard(item: EntryWithRelations?, onClick: () -> Unit) {
+private fun DeskRecentCard(
+    item: EntryWithRelations?,
+    narrating: Boolean,
+    onNarrate: () -> Unit,
+    onClick: () -> Unit
+) {
     if (item == null) {
         DeskEmptyCard(
             title = "Tu primera nota",
@@ -932,16 +1264,38 @@ private fun DeskRecentCard(item: EntryWithRelations?, onClick: () -> Unit) {
                 }
             }
         }
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = buildString {
-                append("${entry.wordCount} palabras")
-                if (item.tags.isNotEmpty()) append(" · ${item.tags.size} etiquetas")
-                if (item.pages.isNotEmpty()) append(" · ${item.pages.size} secciones")
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = buildString {
+                    append("${entry.wordCount} palabras")
+                    if (item.tags.isNotEmpty()) append(" · ${item.tags.size} etiquetas")
+                    if (item.pages.isNotEmpty()) append(" · ${item.pages.size} secciones")
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            // Feature 9: read this note out loud without opening it.
+            TextButton(
+                onClick = onNarrate,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    horizontal = 8.dp,
+                    vertical = 2.dp
+                )
+            ) {
+                Icon(
+                    imageVector = if (narrating) Icons.Default.Stop else Icons.Default.RecordVoiceOver,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = if (narrating) "Detener" else "Escuchar",
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
     }
 }
 
@@ -980,6 +1334,7 @@ private fun DeskTasksCard(
     tasks: List<DeskTaskItem>,
     onToggle: (DeskTaskItem) -> Unit,
     onOpen: (DeskTaskItem) -> Unit,
+    onRemind: (DeskTaskItem) -> Unit,
     maxVisible: Int
 ) {
     DeskCard(accent = NowBriefVitalsGreen) {
@@ -992,55 +1347,27 @@ private fun DeskTasksCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            tasks.take(maxVisible).forEach { task ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .border(
-                                1.6.dp,
-                                NowBriefVitalsGreen.copy(alpha = 0.85f),
-                                CircleShape
-                            )
-                            .clickable { onToggle(task) }
-                            .testTag(
-                                "desk_toggle_task_" +
-                                    (task.reminderId?.let { "reminder_$it" } ?: "${task.entryId}_${task.lineIndex}")
-                            )
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onOpen(task) }
-                    ) {
-                        Text(
-                            text = task.text,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+            var shown = 0
+            DeskTaskBoard.group(tasks, System.currentTimeMillis()).forEach { group ->
+                if (shown >= maxVisible) return@forEach
+                Text(
+                    text = group.bucket.label.uppercase(Locale.getDefault()),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                )
+                group.tasks.forEach { task ->
+                    if (shown < maxVisible) {
+                        DeskTaskRow(
+                            task = task,
+                            onToggle = onToggle,
+                            onOpen = onOpen,
+                            onRemind = onRemind
                         )
-                        val caption = listOfNotNull(
-                            task.sourceTitle.takeIf { it.isNotBlank() },
-                            task.dueMillis?.let { DeskTaskBoard.dueLabel(it, System.currentTimeMillis()) }
-                        ).joinToString(" · ")
-                        if (caption.isNotBlank()) {
-                            Text(
-                                text = caption,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        shown += 1
                     }
                 }
             }
@@ -1057,7 +1384,87 @@ private fun DeskTasksCard(
 }
 
 @Composable
-private fun DeskVoiceCard(note: EntryWithRelations, onClick: () -> Unit) {
+private fun DeskTaskRow(
+    task: DeskTaskItem,
+    onToggle: (DeskTaskItem) -> Unit,
+    onOpen: (DeskTaskItem) -> Unit,
+    onRemind: (DeskTaskItem) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .border(
+                    1.6.dp,
+                    NowBriefVitalsGreen.copy(alpha = 0.85f),
+                    CircleShape
+                )
+                .clickable { onToggle(task) }
+                .testTag(
+                    "desk_toggle_task_" +
+                        (task.reminderId?.let { "reminder_$it" } ?: "${task.entryId}_${task.lineIndex}")
+                )
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { onOpen(task) }
+        ) {
+            Text(
+                text = task.text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            val caption = listOfNotNull(
+                task.sourceTitle.takeIf { it.isNotBlank() },
+                task.dueMillis?.let { DeskTaskBoard.dueLabel(it, System.currentTimeMillis()) }
+            ).joinToString(" · ")
+            if (caption.isNotBlank()) {
+                Text(
+                    text = caption,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        // Feature 6: a dated checklist line becomes a real system reminder.
+        if (task.reminderId == null && task.dueMillis != null) {
+            IconButton(
+                onClick = { onRemind(task) },
+                modifier = Modifier
+                    .size(30.dp)
+                    .testTag("desk_remind_task_${task.entryId}_${task.lineIndex}")
+            ) {
+                Icon(
+                    Icons.Default.Alarm,
+                    contentDescription = "Crear recordatorio",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeskVoiceCard(
+    note: EntryWithRelations,
+    playing: Boolean,
+    onPlayToggle: () -> Unit,
+    onClick: () -> Unit
+) {
     val record: AudioRecordItem = note.audioRecords.first()
     val accent = NowBriefNewsBlue
     DeskCard(accent = accent, onClick = onClick) {
@@ -1071,6 +1478,21 @@ private fun DeskVoiceCard(note: EntryWithRelations, onClick: () -> Unit) {
             Spacer(modifier = Modifier.width(8.dp))
             GlassLabel(text = "Nota de voz", accent = accent)
             Spacer(modifier = Modifier.weight(1f))
+            // Feature 9: play the voice note from the card itself.
+            IconButton(
+                onClick = onPlayToggle,
+                modifier = Modifier
+                    .size(30.dp)
+                    .testTag("desk_play_voice_${note.entry.id}")
+            ) {
+                Icon(
+                    imageVector = if (playing) Icons.Default.Stop else Icons.Default.PlayArrow,
+                    contentDescription = if (playing) "Detener audio" else "Reproducir nota de voz",
+                    tint = accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = deskDuration(record.durationMs),
                 style = MaterialTheme.typography.labelSmall,
@@ -1288,9 +1710,6 @@ private fun deskCompactNumber(value: Int): String = when {
     value >= 10_000 -> "${value / 1_000}.${(value % 1_000) / 100}k"
     else -> value.toString()
 }
-
-private fun dayOfYear(): Int =
-    Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
 
 private fun entityTypeLabel(type: EntityType): String = when (type) {
     EntityType.PERSON -> "persona"

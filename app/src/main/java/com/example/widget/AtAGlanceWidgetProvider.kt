@@ -98,7 +98,9 @@ class AtAGlanceWidgetProvider : AppWidgetProvider() {
             val systemTitle: String,
             val systemSub: String,
             val newsTitle: String,
-            val newsSub: String
+            val newsSub: String,
+            val noteTitle: String,
+            val noteSub: String
         )
 
         private suspend fun gatherData(context: Context): WidgetData = withContext(Dispatchers.IO) {
@@ -185,13 +187,29 @@ class AtAGlanceWidgetProvider : AppWidgetProvider() {
                 newsSub = "Abre la app y actualiza tus fuentes"
             }
 
+            // --- Feature 13: the same "recent note" the desk shows ---
+            val latestNote = try {
+                AppDatabase.getInstance(app).journalDao().getLatestActiveEntryTitle()
+            } catch (_: Exception) {
+                null
+            }
+            val noteTitle = latestNote?.takeIf { it.isNotBlank() }
+                ?.let { "📝 ${it.take(70)}" }
+                ?: "📝 Sin notas todavía"
+            val noteSub = if (latestNote.isNullOrBlank()) {
+                "Escribe una nota y aparecerá aquí"
+            } else {
+                "Tu última nota · igual que en el escritorio"
+            }
+
             WidgetData(
                 dateText, weatherText,
                 eventTitle, eventSub,
                 stepsTitle, stepsSub,
                 taskTitle, taskSub,
                 systemTitle, systemSub,
-                newsTitle, newsSub
+                newsTitle, newsSub,
+                noteTitle, noteSub
             )
         }
 
@@ -215,6 +233,7 @@ class AtAGlanceWidgetProvider : AppWidgetProvider() {
                         when (id) {
                             "steps" -> data.stepsTitle to data.stepsSub
                             "task" -> data.taskTitle to data.taskSub
+                            "note" -> data.noteTitle to data.noteSub
                             "system" -> data.systemTitle to data.systemSub
                             "news" -> data.newsTitle to data.newsSub
                             else -> data.eventTitle to data.eventSub

@@ -51,6 +51,13 @@ interface JournalDao {
     )
     fun observeDeskTotals(): Flow<com.example.data.model.DeskTotals>
 
+    /**
+     * The widget's "Nota reciente" page shows the very same note as the desk
+     * card, so both surfaces agree on what the latest memory is.
+     */
+    @Query("SELECT title FROM journal_entries WHERE isArchived = 0 ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun getLatestActiveEntryTitle(): String?
+
     /** On this day, filtered in SQL instead of scanning the whole journal. */
     @Query(
         """
