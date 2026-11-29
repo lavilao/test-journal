@@ -161,6 +161,12 @@ object SyncHub {
                 ReminderNotifications.checkAndNotifyDue(app)
             } catch (_: Exception) {
             }
+            // End-of-day balance note: idempotent per day, so the 5-minute
+            // tick can call it without ever duplicating yesterday's page.
+            try {
+                com.example.sync.DailyBalance.maybeWrite(app)
+            } catch (_: Exception) {
+            }
             if (runHeavy) {
                 try {
                     com.example.routine.RoutineEngine.evaluate(

@@ -1005,6 +1005,51 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    // -----------------------------------------------------------------
+    // Text → audio: turns a note into a playable voice note (KittenTTS with
+    // the language detected from the text, system voice as fallback).
+    // -----------------------------------------------------------------
+
+    private val _noteAudioEntryId = MutableStateFlow<Long?>(null)
+    val noteAudioEntryId: StateFlow<Long?> = _noteAudioEntryId.asStateFlow()
+
+    fun createAudioFromNote(
+        entryId: Long,
+        title: String,
+        body: String,
+        onResult: (String?) -> Unit = {}
+    ) {
+        if (_noteAudioEntryId.value == entryId) return
+        _noteAudioEntryId.value = entryId
+        viewModelScope.launch {
+            val text = buildString {
+                if (title.isNotBlank()) append(title.trim()).append(". ")
+                if (body.isNotBlank()) append(body.trim())
+            }.trim()
+            val result = try {
+                com.example.tts.NoteAudioMaker.create(getApplication(), text)
+            } catch (t: Throwable) {
+                com.example.tts.NoteAudioMaker.Result(null, "", 0L, "", t.message)
+            }
+            val file = result.file
+            if (file != null) {
+                repository.addAudioRecord(
+                    entryId = entryId,
+                    title = "Audio de la nota",
+                    filePath = file.absolutePath,
+                    durationMs = result.durationMs,
+                    transcript = text.take(8000),
+                    status = "COMPLETED"
+                )
+                selectEntry(entryId)
+                onResult("Audio creado con ${result.engine} · ${result.language}")
+            } else {
+                onResult(null)
+            }
+            _noteAudioEntryId.value = null
+        }
+    }
+
     fun persistImageToLocalStorage(uri: Uri): String = repository.persistImageToLocalStorage(uri)
 
     // Photo Album Actions

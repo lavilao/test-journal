@@ -20,6 +20,10 @@ interface LocalReminderDao {
     @Query("SELECT * FROM local_reminders WHERE isCompleted = 0 ORDER BY dueTimestamp ASC LIMIT 1")
     fun getNextActiveReminder(): Flow<LocalReminder?>
 
+    /** Snapshot for the end-of-day balance note (no Flow collection needed). */
+    @Query("SELECT * FROM local_reminders WHERE isCompleted = 0 ORDER BY dueTimestamp ASC LIMIT :limit")
+    suspend fun getActiveRemindersSnapshot(limit: Int): List<LocalReminder>
+
     @Query("SELECT * FROM local_reminders WHERE isCompleted = 0 AND dueTimestamp <= :now ORDER BY dueTimestamp ASC LIMIT 5")
     suspend fun getDueReminders(now: Long): List<LocalReminder>
 

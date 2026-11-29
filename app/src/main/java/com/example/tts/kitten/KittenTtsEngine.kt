@@ -8,6 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -49,6 +52,62 @@ object KittenTtsEngine {
         val voice = KittenTtsModelStore.voice(context)
         val speed = KittenTtsModelStore.speed(context)
         return speak(context, text, language, voice, speed)
+    }
+
+    /**
+     * Synthesizes [text] into a 16-bit PCM WAV file instead of playing it.
+     *
+     * This is the text→audio path (the inverse of Whistle): the caller gets a
+     * real audio file it can attach to the note. Returns the duration in
+     * milliseconds, or null when the engine/language is unavailable.
+     */
+    suspend fun synthesizeToWav(
+        context: Context,
+        text: String,
+        language: String,
+        voiceKey: String,
+        speed: Float = 1.0f,
+        output: File
+    ): Long? = mutex.withLock {
+        if (text.isBlank()) return@withLock null
+        if (KittenTtsModelStore.isNativeEngineBlocked(context)) return@withLock null
+        val lang = KittenTtsCatalog.language(language)
+        if (!KittenTtsModelStore.isDownloaded(context, lang.code)) return@withLock null
+        if (!load(context, lang.code)) return@withLock null
+
+        val chunks = KittenTtsText.chunks(text)
+        if (chunks.isEmpty()) return@withLock null
+
+        stopRequested = false
+        val gap = FloatArray((KittenTtsCatalog.SAMPLE_RATE * GAP_SECONDS).toInt())
+        val pieces = ArrayList<FloatArray>(chunks.size * 2)
+        var totalSamples = 0
+
+        for ((index, chunk) in chunks.withIndex()) {
+            if (stopRequested) return@withLock null
+            val audio = withContext(Dispatchers.Default) {
+                synthesize(chunk, lang, voiceKey, speed, keepStart = index == 0)
+            } ?: continue
+            if (audio.isEmpty()) continue
+            pieces.add(audio)
+            totalSamples += audio.size
+            if (index != chunks.lastIndex) {
+                pieces.add(gap)
+                totalSamples += gap.size
+            }
+        }
+        if (pieces.isEmpty() || totalSamples <= 0) return@withLock null
+
+        val written = withContext(Dispatchers.IO) {
+            try {
+                writeWav(output, pieces, totalSamples)
+                true
+            } catch (_: Throwable) {
+                false
+            }
+        }
+        if (!written) return@withLock null
+        totalSamples * 1000L / KittenTtsCatalog.SAMPLE_RATE
     }
 
     suspend fun speak(
@@ -295,6 +354,44 @@ object KittenTtsEngine {
             } catch (_: InterruptedException) {
                 return
             }
+        }
+    }
+
+    /** Writes the synthesized floats as a mono 16-bit PCM WAV. */
+    private fun writeWav(output: File, pieces: List<FloatArray>, totalSamples: Int) {
+        output.parentFile?.mkdirs()
+        val dataBytes = totalSamples * 2
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        header.put("RIFF".toByteArray(Charsets.US_ASCII))
+        header.putInt(36 + dataBytes)
+        header.put("WAVE".toByteArray(Charsets.US_ASCII))
+        header.put("fmt ".toByteArray(Charsets.US_ASCII))
+        header.putInt(16)
+        header.putShort(1) // PCM
+        header.putShort(1) // mono
+        header.putInt(KittenTtsCatalog.SAMPLE_RATE)
+        header.putInt(KittenTtsCatalog.SAMPLE_RATE * 2)
+        header.putShort(2) // block align
+        header.putShort(16) // bits per sample
+        header.put("data".toByteArray(Charsets.US_ASCII))
+        header.putInt(dataBytes)
+
+        output.outputStream().buffered(64 * 1024).use { out ->
+            out.write(header.array())
+            val buffer = ByteArray(8192)
+            var used = 0
+            for (piece in pieces) {
+                for (sample in piece) {
+                    val value = (sample.coerceIn(-1f, 1f) * 32767f).roundToInt()
+                    buffer[used++] = (value and 0xFF).toByte()
+                    buffer[used++] = ((value shr 8) and 0xFF).toByte()
+                    if (used == buffer.size) {
+                        out.write(buffer)
+                        used = 0
+                    }
+                }
+            }
+            if (used > 0) out.write(buffer, 0, used)
         }
     }
 

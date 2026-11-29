@@ -115,7 +115,10 @@ private data class DeskTask(
     val entryId: Long,
     val lineIndex: Int,
     val text: String,
-    val sourceTitle: String
+    val sourceTitle: String,
+    /** Set when the task is a reminder created by Needle/the assistant. */
+    val reminderId: Long? = null,
+    val dueMillis: Long? = null
 )
 
 private val DESK_TASK_REGEX = Regex("^\\s*[-*+]\\s+\\[ ]\\s+(.+)$")
@@ -150,7 +153,22 @@ fun HomeDeskScreen(
     val active = remember(entries) { entries.filter { !it.entry.isArchived } }
     val recent = remember(active) { active.sortedByDescending { it.entry.updatedAt } }
     val latest = recent.firstOrNull()
-    val tasks = remember(active) { collectDeskTasks(active) }
+    val reminders by viewModel.activeReminders.collectAsState()
+    // Tasks come from both places: the checkboxes written in a note AND the
+    // reminders that Needle/assistant detection created from note text. The
+    // card used to scan only `- [ ]`, so real reminders never showed up.
+    val tasks = remember(active, reminders) {
+        reminders.map { reminder ->
+            DeskTask(
+                entryId = 0L,
+                lineIndex = -1,
+                text = reminder.title,
+                sourceTitle = reminder.category,
+                reminderId = reminder.id,
+                dueMillis = reminder.dueTimestamp
+            )
+        } + collectDeskTasks(active)
+    }
     val voiceNotes = remember(recent) {
         recent.filter { it.audioRecords.isNotEmpty() }.take(4)
     }
@@ -222,6 +240,19 @@ fun HomeDeskScreen(
         onDispose { stopOwnDictation() }
     }
 
+    fun toggleDeskTask(task: DeskTask) {
+        val reminderId = task.reminderId
+        if (reminderId != null) {
+            viewModel.toggleReminder(reminderId, true)
+        } else {
+            viewModel.toggleChecklistLine(task.entryId, task.lineIndex)
+        }
+    }
+
+    fun openDeskTask(task: DeskTask) {
+        if (task.entryId > 0L) onNavigateToDetail(task.entryId)
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -282,15 +313,9 @@ fun HomeDeskScreen(
                         ) {
                             DeskTasksCard(
                                 tasks = tasks,
-                                onToggle = { task -> viewModel.toggleChecklistLine(task.entryId, task.lineIndex) },
-                                onOpen = { task -> onNavigateToDetail(task.entryId) },
+                                onToggle = { task -> toggleDeskTask(task) },
+                                onOpen = { task -> openDeskTask(task) },
                                 maxVisible = 4
-                            )
-                            DeskCaptureCard(
-                                onWrite = { openCapture(dictate = false) },
-                                onDictate = { openCapture(dictate = true) },
-                                onAsk = onOpenAssistant,
-                                onScan = onOpenLens
                             )
                             voiceNotes.firstOrNull()?.let { note ->
                                 DeskVoiceCard(note = note, onClick = { onNavigateToDetail(note.entry.id) })
@@ -334,8 +359,8 @@ fun HomeDeskScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         DeskTasksCard(
                             tasks = tasks,
-                            onToggle = { task -> viewModel.toggleChecklistLine(task.entryId, task.lineIndex) },
-                            onOpen = { task -> onNavigateToDetail(task.entryId) },
+                            onToggle = { task -> toggleDeskTask(task) },
+                            onOpen = { task -> openDeskTask(task) },
                             maxVisible = 12
                         )
                         DeskStatsCard(
@@ -359,12 +384,6 @@ fun HomeDeskScreen(
                                 DeskVoiceCard(note = note, onClick = { onNavigateToDetail(note.entry.id) })
                             }
                         }
-                        DeskCaptureCard(
-                            onWrite = { openCapture(dictate = false) },
-                            onDictate = { openCapture(dictate = true) },
-                            onAsk = onOpenAssistant,
-                            onScan = onOpenLens
-                        )
                     }
                 }
 
@@ -656,23 +675,6 @@ private fun DeskThoughtCard(prompt: String, dateLabel: String, onClick: () -> Un
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-    }
-}
-
-@Composable
-private fun DeskCaptureCard(
-    onWrite: () -> Unit,
-    onDictate: () -> Unit,
-    onAsk: () -> Unit,
-    onScan: () -> Unit
-) {
-    DeskCard(accent = NowBriefNewsBlue) {
-        GlassLabel(text = "Captura rápida", accent = NowBriefNewsBlue)
-        Spacer(modifier = Modifier.height(6.dp))
-        DeskActionRow(icon = Icons.Default.Add, title = "Escribir una nota", onClick = onWrite)
-        DeskActionRow(icon = Icons.Default.Mic, title = "Dictar una nota", onClick = onDictate)
-        DeskActionRow(icon = Icons.Default.RecordVoiceOver, title = "Preguntar al asistente", onClick = onAsk)
-        DeskActionRow(icon = Icons.Default.CameraAlt, title = "Escanear con Lens", onClick = onScan)
     }
 }
 
@@ -1018,7 +1020,7 @@ private fun DeskTasksCard(
         Spacer(modifier = Modifier.height(10.dp))
         if (tasks.isEmpty()) {
             Text(
-                text = "Nada pendiente. Escribe «- [ ] algo» en una nota y aparecerá aquí.",
+                text = "Nada pendiente. Escribe «- [ ] algo» o pídele una tarea al asistente y aparecerá aquí.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1040,7 +1042,10 @@ private fun DeskTasksCard(
                                 CircleShape
                             )
                             .clickable { onToggle(task) }
-                            .testTag("desk_toggle_task_${task.entryId}_${task.lineIndex}")
+                            .testTag(
+                                "desk_toggle_task_" +
+                                    (task.reminderId?.let { "reminder_$it" } ?: "${task.entryId}_${task.lineIndex}")
+                            )
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(
@@ -1056,9 +1061,13 @@ private fun DeskTasksCard(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (task.sourceTitle.isNotBlank()) {
+                        val caption = listOfNotNull(
+                            task.sourceTitle.takeIf { it.isNotBlank() },
+                            task.dueMillis?.let { deskTaskDue(it) }
+                        ).joinToString(" · ")
+                        if (caption.isNotBlank()) {
                             Text(
-                                text = task.sourceTitle,
+                                text = caption,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -1320,6 +1329,19 @@ private fun deskRelative(millis: Long): String {
         diffMinutes < 2_880 -> "ayer"
         diffMinutes < 10_080 -> "hace ${diffMinutes / 1_440} días"
         else -> SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(millis))
+    }
+}
+
+private fun deskTaskDue(dueMillis: Long): String {
+    val cal = Calendar.getInstance().apply { timeInMillis = dueMillis }
+    val today = Calendar.getInstance()
+    val sameDay = cal.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
+        cal.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)
+    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(dueMillis))
+    return when {
+        dueMillis < System.currentTimeMillis() - 60_000L -> "vencida · $time"
+        sameDay -> "hoy · $time"
+        else -> SimpleDateFormat("d MMM · HH:mm", Locale.getDefault()).format(Date(dueMillis))
     }
 }
 

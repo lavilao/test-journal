@@ -133,7 +133,6 @@ import com.example.ui.components.TagChip
 import com.example.ui.components.VoiceTranscriptionModal
 import com.example.ui.theme.AmberNode
 import com.example.ui.theme.NowBriefVitalsGreen
-import com.example.tts.NoteNarrator
 import com.example.ui.theme.TerracottaAccent
 import com.example.viewmodel.JournalViewModel
 import kotlinx.coroutines.delay
@@ -193,20 +192,11 @@ fun EntryDetailScreen(
     var editingSectionId by remember { mutableStateOf<Long?>(null) }
     var sectionPendingDelete by remember { mutableStateOf<JournalPage?>(null) }
 
-    // Read-aloud: KittenTTS when selected, system voice otherwise.
-    val narrator = remember { NoteNarrator(context) }
-    val narrationState by narrator.state.collectAsState()
-    val narrationError by narrator.error.collectAsState()
-    DisposableEffect(narrator) {
-        onDispose { narrator.close() }
-    }
-    LaunchedEffect(entryId) { narrator.stop() }
-    LaunchedEffect(narrationError) {
-        narrationError?.let { message ->
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-            narrator.clearError()
-        }
-    }
+    // Text → audio: KittenTTS (with the language detected from the note) or
+    // the system voice writes a real audio note attached to this entry — the
+    // inverse of Whistle, instead of just reading the note out loud.
+    val noteAudioEntryId by viewModel.noteAudioEntryId.collectAsState()
+    val creatingAudio = noteAudioEntryId == entryId
 
     var transcribingIds by remember(entryId) { mutableStateOf(setOf<Long>()) }
     val whistleUsable = remember {
@@ -454,16 +444,36 @@ fun EntryDetailScreen(
                         Icon(Icons.Default.Translate, contentDescription = "Traducir", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
                     }
                     IconButton(
-                        onClick = { narrator.toggle(narrationText()) },
-                        modifier = Modifier.testTag("detail_narrate_button")
+                        onClick = {
+                            viewModel.createAudioFromNote(
+                                entryId = entry.id,
+                                title = entry.title,
+                                body = narrationText()
+                            ) { message ->
+                                Toast.makeText(
+                                    context,
+                                    message ?: "No pude crear el audio de esta nota.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        },
+                        enabled = !creatingAudio,
+                        modifier = Modifier.testTag("detail_create_audio_button")
                     ) {
-                        val reading = narrationState != NoteNarrator.State.IDLE
-                        Icon(
-                            imageVector = if (reading) Icons.Default.Stop else Icons.Default.VolumeUp,
-                            contentDescription = if (reading) "Detener lectura" else "Escuchar nota",
-                            tint = if (reading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(19.dp)
-                        )
+                        if (creatingAudio) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.VolumeUp,
+                                contentDescription = "Crear audio de la nota",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                     }
                     IconButton(
                         onClick = { onEdit(entry.id) },
