@@ -26,7 +26,7 @@ class DeskBriefTest {
     fun `headline counts what was written yesterday`() {
         val entries = listOf(
             BriefEntry(1, "Reunión con Ana", journalDate = millis(2026, 11, 28), updatedAt = millis(2026, 11, 28)),
-            BriefEntry(2, "Compra semanal", journalDate = millis(2026, 11, 28, 21), updatedAt = millis(2026, 11, 28)),
+            BriefEntry(2, "Compra semanal", journalDate = millis(2026, 11, 28, 21), updatedAt = millis(2026, 11, 28, 21)),
             BriefEntry(3, "Hoy", journalDate = millis(2026, 11, 29), updatedAt = millis(2026, 11, 29))
         )
 
