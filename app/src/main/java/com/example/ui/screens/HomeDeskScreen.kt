@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -135,7 +136,8 @@ fun HomeDeskScreen(
     onNavigateToNewEntry: () -> Unit,
     onNavigateToDetail: (Long) -> Unit,
     onOpenLens: () -> Unit = {},
-    onOpenAssistant: () -> Unit = {}
+    onOpenAssistant: () -> Unit = {},
+    onOpenSettings: () -> Unit = {}
 ) {
     // Bounded window + aggregates from the ViewModel: the home no longer
     // walks the whole journal with all of its relations.
@@ -234,7 +236,8 @@ fun HomeDeskScreen(
                     listOfNotNull(weather.conditionText, "$temp°", weather.locationName)
                         .joinToString(" · ")
                 },
-                onSearch = { viewModel.selectTab(MainNavTab.BUSCAR) }
+                onSearch = { viewModel.selectTab(MainNavTab.BUSCAR) },
+                onSettings = onOpenSettings
             )
 
             Spacer(modifier = Modifier.height(18.dp))
@@ -470,7 +473,7 @@ fun HomeDeskScreen(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun DeskHeader(weatherLine: String?, onSearch: () -> Unit) {
+private fun DeskHeader(weatherLine: String?, onSearch: () -> Unit, onSettings: () -> Unit) {
     val now = remember { Calendar.getInstance() }
     val greeting = when (now.get(Calendar.HOUR_OF_DAY)) {
         in 6..11 -> "Buenos días"
@@ -509,27 +512,57 @@ private fun DeskHeader(weatherLine: String?, onSearch: () -> Unit) {
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-            border = androidx.compose.foundation.BorderStroke(
-                0.75.dp,
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.36f)
-            ),
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .size(46.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onSearch)
-                .testTag("desk_search_button")
+        Row(
+            modifier = Modifier.padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = "Buscar",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(21.dp)
-                )
+            // Settings is a destination of its own and the bottom dock has no
+            // slot for it, so the desk keeps the gear here: without it the
+            // whole settings screen was impossible to reach from the desk.
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                border = androidx.compose.foundation.BorderStroke(
+                    0.75.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.36f)
+                ),
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onSettings)
+                    .testTag("desk_settings_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Settings,
+                        contentDescription = "Ajustes",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+            }
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                border = androidx.compose.foundation.BorderStroke(
+                    0.75.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.36f)
+                ),
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onSearch)
+                    .testTag("desk_search_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = "Buscar",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
             }
         }
     }

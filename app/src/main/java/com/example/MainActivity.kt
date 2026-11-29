@@ -419,7 +419,8 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                                             onNavigateToNewEntry = { screenState = AppScreen.Edit(null) },
                                             onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
                                             onOpenLens = { screenState = AppScreen.Lens },
-                                            onOpenAssistant = { screenState = AppScreen.Assistant }
+                                            onOpenAssistant = { screenState = AppScreen.Assistant },
+                                            onOpenSettings = { viewModel.selectTab(MainNavTab.SETTINGS) }
                                         )
                                     } else {
                                         NowBriefHomeScreen(
