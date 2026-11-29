@@ -30,7 +30,7 @@ data class DeskBrief(
  * what was written yesterday, what is still open, and which note was left
  * unfinished. No model download, no network, no rotating canned prompt.
  */
-object DeskBrief {
+object DeskBriefEngine {
 
     private const val DAY_MS = 24 * 60 * 60 * 1000L
     private const val SHORT_NOTE_WORDS = 30

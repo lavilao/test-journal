@@ -92,6 +92,7 @@ import com.example.data.model.JournalEntry
 import com.example.media.PlaybackState
 import com.example.semantic.BriefEntry
 import com.example.semantic.DeskBrief
+import com.example.semantic.DeskBriefEngine
 import com.example.semantic.DeskConnectionEngine
 import com.example.tts.NoteNarrator
 import com.example.ui.components.GlassLabel
@@ -183,7 +184,7 @@ fun HomeDeskScreen(
     // Feature 5: the brief is computed from what is stored today — yesterday's
     // notes, what is still open and the note left unfinished — not a prompt.
     val brief = remember(active, tasks.size) {
-        DeskBrief.build(
+        DeskBriefEngine.build(
             entries = active.map { item ->
                 BriefEntry(
                     entryId = item.entry.id,

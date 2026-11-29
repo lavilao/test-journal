@@ -1,7 +1,7 @@
 package com.example
 
 import com.example.semantic.BriefEntry
-import com.example.semantic.DeskBrief
+import com.example.semantic.DeskBriefEngine
 import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,7 +30,7 @@ class DeskBriefTest {
             BriefEntry(3, "Hoy", journalDate = millis(2026, 11, 29), updatedAt = millis(2026, 11, 29))
         )
 
-        val brief = DeskBrief.build(entries, openTasks = 2, now = now)
+        val brief = DeskBriefEngine.build(entries, openTasks = 2, now = now)
 
         assertEquals("Ayer escribiste 2 notas", brief.headline)
         assertTrue(brief.lines.first().text.contains("Reunión con Ana"))
@@ -44,7 +44,7 @@ class DeskBriefTest {
             BriefEntry(1, "Nota antigua", journalDate = millis(2026, 11, 20), updatedAt = millis(2026, 11, 20))
         )
 
-        val brief = DeskBrief.build(entries, openTasks = 0, now = now)
+        val brief = DeskBriefEngine.build(entries, openTasks = 0, now = now)
 
         assertEquals("Ayer no escribiste — hoy puedes retomar", brief.headline)
         assertTrue(brief.lines.any { it.text == "Nada pendiente: buen momento para escribir." })
@@ -74,7 +74,7 @@ class DeskBriefTest {
             )
         )
 
-        val brief = DeskBrief.build(entries, openTasks = 1, now = now)
+        val brief = DeskBriefEngine.build(entries, openTasks = 1, now = now)
 
         val unfinished = brief.lines.firstOrNull { it.text.startsWith("Sigue abierta") }
         assertTrue(unfinished != null)
@@ -97,14 +97,14 @@ class DeskBriefTest {
             )
         )
 
-        val brief = DeskBrief.build(entries, openTasks = 0, now = now)
+        val brief = DeskBriefEngine.build(entries, openTasks = 0, now = now)
 
         assertTrue(brief.lines.any { it.text.contains("Sigue abierta") && it.entryId == 7L })
     }
 
     @Test
     fun `empty journal gets a first brief instead of an empty card`() {
-        val brief = DeskBrief.build(emptyList(), openTasks = 0, now = now)
+        val brief = DeskBriefEngine.build(emptyList(), openTasks = 0, now = now)
 
         assertEquals("Tu primer brief", brief.headline)
         assertTrue(brief.lines.any { it.text.contains("Escribe una nota") })
