@@ -377,7 +377,12 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                 }
             }
             is AppScreen.Main -> {
-                if (currentTab == MainNavTab.SETTINGS || currentTab == MainNavTab.GRAPH || currentTab == MainNavTab.ENTITIES) {
+                if (
+                    currentTab == MainNavTab.TIMELINE ||
+                    currentTab == MainNavTab.SETTINGS ||
+                    currentTab == MainNavTab.GRAPH ||
+                    currentTab == MainNavTab.ENTITIES
+                ) {
                     BackHandler {
                         viewModel.selectTab(MainNavTab.INICIO)
                     }
@@ -413,14 +418,19 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                         is AppScreen.Main -> {
                             when (currentTab) {
                                 MainNavTab.INICIO, MainNavTab.TIMELINE -> {
-                                    if (artefactDeskEnabled) {
+                                    if (artefactDeskEnabled && currentTab == MainNavTab.INICIO) {
                                         HomeDeskScreen(
                                             viewModel = viewModel,
                                             onNavigateToNewEntry = { screenState = AppScreen.Edit(null) },
                                             onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
                                             onOpenLens = { screenState = AppScreen.Lens },
                                             onOpenAssistant = { screenState = AppScreen.Assistant },
-                                            onOpenSettings = { viewModel.selectTab(MainNavTab.SETTINGS) }
+                                            onOpenSettings = { viewModel.selectTab(MainNavTab.SETTINGS) },
+                                            onOpenNews = { screenState = AppScreen.News },
+                                            onOpenRoutines = { screenState = AppScreen.Routines },
+                                            onOpenClassicHome = {
+                                                viewModel.selectTab(MainNavTab.TIMELINE)
+                                            }
                                         )
                                     } else {
                                         NowBriefHomeScreen(
@@ -430,7 +440,12 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                                             onOpenLens = { screenState = AppScreen.Lens },
                                             onOpenAssistant = { screenState = AppScreen.Assistant },
                                             onOpenRoutines = { screenState = AppScreen.Routines },
-                                            onOpenNews = { screenState = AppScreen.News }
+                                            onOpenNews = { screenState = AppScreen.News },
+                                            onBackToDesk = if (artefactDeskEnabled) {
+                                                ({ viewModel.selectTab(MainNavTab.INICIO) })
+                                            } else {
+                                                null
+                                            }
                                         )
                                     }
                                 }

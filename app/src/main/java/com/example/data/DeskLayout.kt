@@ -12,7 +12,8 @@ object DeskCardCatalog {
         DeskCard("people", "Personas", "Quien más aparece en tus notas"),
         DeskCard("onThisDay", "En este día", "Un recuerdo de años anteriores"),
         DeskCard("glance", "Tu widget", "Los módulos activos del widget At a Glance"),
-        DeskCard("shared", "Compartido", "Lo que enviaste a Mnemosyne desde otras apps")
+        DeskCard("shared", "Compartido", "Lo que enviaste a Mnemosyne desde otras apps"),
+        DeskCard("shortcuts", "Más funciones", "Noticias RSS, espacio completo de notas y otras herramientas")
     )
 
     val defaultOrder: List<String> = cards.map { it.id }

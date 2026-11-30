@@ -88,6 +88,7 @@ import com.example.data.DeskLayoutPreferences
 import com.example.data.DeskTaskBoard
 import com.example.data.DeskTaskCompletion
 import com.example.data.DeskTaskItem
+import com.example.data.DeskShortcuts
 import com.example.data.model.EntryWithRelations
 import com.example.data.model.JournalEntry
 import com.example.media.PlaybackState
@@ -138,7 +139,10 @@ fun HomeDeskScreen(
     onNavigateToDetail: (Long) -> Unit,
     onOpenLens: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    onOpenNews: () -> Unit = {},
+    onOpenRoutines: () -> Unit = {},
+    onOpenClassicHome: () -> Unit = {}
 ) {
     // Bounded window + aggregates from the ViewModel: the home no longer
     // walks the whole journal with all of its relations.
@@ -380,6 +384,14 @@ fun HomeDeskScreen(
             "shared" -> if (shared.isNotEmpty()) {
                 DeskSharedCard(entries = shared, onClick = onNavigateToDetail)
             }
+            "shortcuts" -> DeskShortcutsCard(
+                onOpenNews = onOpenNews,
+                onOpenNotes = onOpenClassicHome,
+                onOpenRoutines = onOpenRoutines,
+                onOpenAssistant = onOpenAssistant,
+                onOpenSearch = { viewModel.selectTab(MainNavTab.BUSCAR) },
+                onOpenSettings = onOpenSettings
+            )
         }
     }
 
@@ -933,6 +945,62 @@ private fun DeskSharedCard(entries: List<EntryWithRelations>, onClick: (Long) ->
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Keeps the classic app's major destinations one tap away from the redesign. */
+@Composable
+private fun DeskShortcutsCard(
+    onOpenNews: () -> Unit,
+    onOpenNotes: () -> Unit,
+    onOpenRoutines: () -> Unit,
+    onOpenAssistant: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val actions = listOf(
+        DeskShortcuts.NEWS to onOpenNews,
+        DeskShortcuts.NOTES to onOpenNotes,
+        DeskShortcuts.ROUTINES to onOpenRoutines,
+        DeskShortcuts.ASSISTANT to onOpenAssistant,
+        DeskShortcuts.SEARCH to onOpenSearch,
+        DeskShortcuts.SETTINGS to onOpenSettings
+    )
+    DeskCard(accent = NowBriefNewsBlue) {
+        GlassLabel(text = "Más funciones", accent = NowBriefNewsBlue)
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Accesos al espacio completo y a las herramientas de siempre.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        actions.chunked(2).forEach { rowActions ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rowActions.forEach { (id, action) ->
+                    val shortcut = DeskShortcuts.classic.first { it.id == id }
+                    TextButton(
+                        onClick = action,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = 4.dp,
+                            vertical = 6.dp
+                        )
+                    ) {
+                        Text(
+                            text = shortcut.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (rowActions.size == 1) Spacer(modifier = Modifier.weight(1f))
             }
         }
     }

@@ -13,14 +13,23 @@ class DeskLayoutTest {
     fun `default layout shows every card in catalog order`() {
         val layout = DeskLayout()
         assertEquals(DeskCardCatalog.defaultOrder, layout.visibleIds())
-        assertEquals(8, layout.visibleIds().size)
+        assertEquals(9, layout.visibleIds().size)
+    }
+
+    @Test
+    fun `the feature parity shortcuts card is available and survives old layouts`() {
+        assertTrue(DeskCardCatalog.isKnown("shortcuts"))
+        assertTrue(DeskCardCatalog.defaultOrder.contains("shortcuts"))
+
+        val legacy = DeskLayout(order = listOf("tasks", "brief"))
+        assertTrue(legacy.sanitized().order.contains("shortcuts"))
     }
 
     @Test
     fun `moving a card changes the order and is reversible`() {
         val moved = DeskLayout().move("tasks", -1)
         assertEquals(
-            listOf("brief", "tasks", "recent", "voice", "people", "onThisDay", "glance", "shared"),
+            listOf("brief", "tasks", "recent", "voice", "people", "onThisDay", "glance", "shared", "shortcuts"),
             moved.order
         )
         assertEquals(DeskLayout().order, moved.move("tasks", 1).order)

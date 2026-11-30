@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mic
@@ -184,7 +185,8 @@ fun NowBriefHomeScreen(
     onOpenLens: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
     onOpenRoutines: () -> Unit = {},
-    onOpenNews: () -> Unit = {}
+    onOpenNews: () -> Unit = {},
+    onBackToDesk: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -513,6 +515,22 @@ fun NowBriefHomeScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                            }
+                        }
+
+                        if (onBackToDesk != null) {
+                            IconButton(
+                                onClick = onBackToDesk,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("classic_home_back_to_desk")
+                            ) {
+                                Icon(
+                                    Icons.Default.Home,
+                                    contentDescription = "Volver al escritorio",
+                                    tint = headerSecondaryColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
                         }
 
