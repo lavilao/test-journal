@@ -20,6 +20,7 @@ class DeskFeatureParityTest {
 
         assertTrue("RSS news must stay reachable", DeskShortcuts.NEWS in ids)
         assertTrue("the full notes workspace must stay reachable", DeskShortcuts.NOTES in ids)
+        assertTrue("the vault library must stay reachable", DeskShortcuts.VAULT in ids)
         assertTrue("the lens must stay reachable", DeskShortcuts.LENS in ids)
         assertTrue("reminders must stay reachable", DeskShortcuts.REMINDERS in ids)
         assertTrue("routines must stay reachable", DeskShortcuts.ROUTINES in ids)
@@ -53,6 +54,13 @@ class DeskFeatureParityTest {
     }
 
     @Test
+    fun `vault shortcut opens the library`() {
+        val vault = DeskShortcuts.classic.single { it.id == DeskShortcuts.VAULT }
+        assertTrue(vault.label.contains("biblioteca", ignoreCase = true))
+        assertTrue(vault.description.contains("archivo", ignoreCase = true))
+    }
+
+    @Test
     fun `classic home camera and reminders have labelled shortcuts`() {
         val lens = DeskShortcuts.classic.single { it.id == DeskShortcuts.LENS }
         assertTrue(lens.label.contains("lente", ignoreCase = true))
@@ -65,7 +73,7 @@ class DeskFeatureParityTest {
     fun `shortcuts are backed by a visible desk card`() {
         assertTrue(DeskCardCatalog.isKnown("shortcuts"))
         assertTrue(DeskCardCatalog.defaultOrder.contains("shortcuts"))
-        assertEquals(8, DeskShortcuts.classic.size)
+        assertEquals(9, DeskShortcuts.classic.size)
         assertTrue(DeskShortcuts.classic.all { it.description.isNotBlank() })
     }
 }

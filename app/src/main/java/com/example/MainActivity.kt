@@ -381,7 +381,8 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                     currentTab == MainNavTab.TIMELINE ||
                     currentTab == MainNavTab.SETTINGS ||
                     currentTab == MainNavTab.GRAPH ||
-                    currentTab == MainNavTab.ENTITIES
+                    currentTab == MainNavTab.ENTITIES ||
+                    currentTab == MainNavTab.VAULT
                 ) {
                     BackHandler {
                         viewModel.selectTab(MainNavTab.INICIO)
@@ -427,6 +428,7 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                                             onOpenAssistant = { screenState = AppScreen.Assistant },
                                             onOpenSettings = { viewModel.selectTab(MainNavTab.SETTINGS) },
                                             onOpenNews = { screenState = AppScreen.News },
+                                            onOpenVault = { viewModel.selectTab(MainNavTab.VAULT) },
                                             onOpenRoutines = { screenState = AppScreen.Routines },
                                             onOpenReminders = {
                                                 viewModel.selectTab(MainNavTab.NOTIFICACIONES)
@@ -452,10 +454,15 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                                         )
                                     }
                                 }
-                                MainNavTab.BUSCAR, MainNavTab.VAULT, MainNavTab.SEARCH -> GoogleUniversalSearchScreen(
+                                MainNavTab.BUSCAR, MainNavTab.SEARCH -> GoogleUniversalSearchScreen(
                                     viewModel = viewModel,
                                     onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
                                     onOpenVoiceModal = { screenState = AppScreen.Assistant }
+                                )
+                                MainNavTab.VAULT -> VaultExplorerScreen(
+                                    viewModel = viewModel,
+                                    onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
+                                    onBack = { viewModel.selectTab(MainNavTab.INICIO) }
                                 )
                                 MainNavTab.NOTIFICACIONES -> GoogleNotificationsScreen(
                                     viewModel = viewModel
@@ -584,7 +591,9 @@ private fun NowBriefGlassNavBar(
     )
     val selected = when (currentTab) {
         MainNavTab.INICIO, MainNavTab.TIMELINE -> 0
-        MainNavTab.BUSCAR, MainNavTab.VAULT, MainNavTab.SEARCH -> 1
+        MainNavTab.BUSCAR, MainNavTab.SEARCH -> 1
+        // The library is its own page with a back arrow, not a search mode.
+        MainNavTab.VAULT -> -1
         MainNavTab.NOTIFICACIONES -> 2
         MainNavTab.ACTIVIDAD -> 3
         MainNavTab.GRAPH, MainNavTab.ENTITIES -> 3

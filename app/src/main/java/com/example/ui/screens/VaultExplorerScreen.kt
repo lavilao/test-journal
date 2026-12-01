@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -64,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.GlassTopBar
 import com.example.ui.theme.ForestPrimary
 import com.example.ui.theme.SageAccent
 import com.example.ui.theme.WarmAccent
@@ -79,6 +79,7 @@ import java.util.Locale
 fun VaultExplorerScreen(
     viewModel: JournalViewModel,
     onNavigateToDetail: (Long) -> Unit,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val vaultItems by viewModel.vaultItems.collectAsState()
@@ -105,44 +106,21 @@ fun VaultExplorerScreen(
             .background(MaterialTheme.colorScheme.background)
             .testTag("vault_explorer_screen")
     ) {
-        // Vault Top Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Folder,
-                        contentDescription = "Vault",
-                        tint = ForestPrimary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Smart Vault",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                Text(
-                    text = "$totalFiles files • $sizeText",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        // Same glass header as every other destination, so the library reads
+        // as part of the app instead of a screen bolted on the side.
+        GlassTopBar(
+            title = "Biblioteca",
+            subtitle = "$totalFiles archivos · $sizeText",
+            onBack = onBack,
+            backTestTag = "vault_back_button",
+            actions = {
                 IconButton(
                     onClick = { isSearchExpanded = !isSearchExpanded },
                     modifier = Modifier.testTag("vault_search_button")
                 ) {
                     Icon(
                         imageVector = if (isSearchExpanded) Icons.Default.Clear else Icons.Default.Search,
-                        contentDescription = "Search Vault",
+                        contentDescription = if (isSearchExpanded) "Cerrar búsqueda" else "Buscar en la biblioteca",
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -157,26 +135,26 @@ fun VaultExplorerScreen(
                                 putExtra(Intent.EXTRA_SUBJECT, "Mnemosyne Vault Export")
                                 type = "text/plain"
                             }
-                            context.startActivity(Intent.createChooser(sendIntent, "Export Vault Files"))
+                            context.startActivity(Intent.createChooser(sendIntent, "Exportar biblioteca"))
                         }
                     },
                     modifier = Modifier.testTag("vault_export_button")
                 ) {
                     Icon(
                         imageVector = Icons.Default.FileDownload,
-                        contentDescription = "Export Vault",
+                        contentDescription = "Exportar biblioteca",
                         tint = ForestPrimary
                     )
                 }
             }
-        }
+        )
 
         // Expandable Search Bar
         AnimatedVisibility(visible = isSearchExpanded) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { viewModel.vaultSearchQuery.value = it },
-                placeholder = { Text("Search files by title, content or tags...") },
+                placeholder = { Text("Buscar archivos por título, contenido o etiqueta…") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -186,7 +164,7 @@ fun VaultExplorerScreen(
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { viewModel.vaultSearchQuery.value = "" }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Clear search")
+                            Icon(Icons.Default.Clear, contentDescription = "Borrar búsqueda")
                         }
                     }
                 },
@@ -205,10 +183,10 @@ fun VaultExplorerScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val formatOptions = listOf(
-                VaultFileType.ALL to "All",
-                VaultFileType.NOTES to "Notes (.md)",
+                VaultFileType.ALL to "Todo",
+                VaultFileType.NOTES to "Notas (.md)",
                 VaultFileType.AUDIO to "Audio (.m4a)",
-                VaultFileType.PHOTOS to "Photos (.jpg)"
+                VaultFileType.PHOTOS to "Fotos (.jpg)"
             )
 
             formatOptions.forEach { (type, label) ->
@@ -244,7 +222,7 @@ fun VaultExplorerScreen(
                             .clickable { viewModel.vaultTagFilter.value = null }
                     ) {
                         Text(
-                            text = "# all tags",
+                            text = "# todas",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                             color = if (isAllSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -286,13 +264,13 @@ fun VaultExplorerScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         imageVector = Icons.Default.FilterList,
-                        contentDescription = "No files",
+                        contentDescription = "Sin archivos",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                         modifier = Modifier.size(48.dp)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "No files found for this filter",
+                        text = "No hay archivos para este filtro",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -301,7 +279,7 @@ fun VaultExplorerScreen(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 80.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 110.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()
@@ -317,7 +295,7 @@ fun VaultExplorerScreen(
                                 putExtra(Intent.EXTRA_TEXT, "${item.title}\n\n${item.previewText}")
                                 type = "text/plain"
                             }
-                            context.startActivity(Intent.createChooser(shareIntent, "Share ${item.fileName}"))
+                            context.startActivity(Intent.createChooser(shareIntent, "Compartir ${item.fileName}"))
                         }
                     )
                 }
@@ -409,7 +387,7 @@ private fun VaultCardItem(
 
             // Preview Snippet
             Text(
-                text = item.previewText.ifBlank { "Empty note" },
+                text = item.previewText.ifBlank { "Nota vacía" },
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                 maxLines = 2,

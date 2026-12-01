@@ -141,6 +141,7 @@ fun HomeDeskScreen(
     onOpenAssistant: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenNews: () -> Unit = {},
+    onOpenVault: () -> Unit = {},
     onOpenRoutines: () -> Unit = {},
     onOpenReminders: () -> Unit = {},
     onOpenClassicHome: () -> Unit = {}
@@ -388,6 +389,7 @@ fun HomeDeskScreen(
             "shortcuts" -> DeskShortcutsCard(
                 onOpenNews = onOpenNews,
                 onOpenNotes = onOpenClassicHome,
+                onOpenVault = onOpenVault,
                 onOpenLens = onOpenLens,
                 onOpenReminders = onOpenReminders,
                 onOpenRoutines = onOpenRoutines,
@@ -958,6 +960,7 @@ private fun DeskSharedCard(entries: List<EntryWithRelations>, onClick: (Long) ->
 private fun DeskShortcutsCard(
     onOpenNews: () -> Unit,
     onOpenNotes: () -> Unit,
+    onOpenVault: () -> Unit,
     onOpenLens: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenRoutines: () -> Unit,
@@ -968,6 +971,7 @@ private fun DeskShortcutsCard(
     val actions = listOf(
         DeskShortcuts.NEWS to onOpenNews,
         DeskShortcuts.NOTES to onOpenNotes,
+        DeskShortcuts.VAULT to onOpenVault,
         DeskShortcuts.LENS to onOpenLens,
         DeskShortcuts.REMINDERS to onOpenReminders,
         DeskShortcuts.ROUTINES to onOpenRoutines,
