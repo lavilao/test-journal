@@ -142,6 +142,7 @@ fun HomeDeskScreen(
     onOpenSettings: () -> Unit = {},
     onOpenNews: () -> Unit = {},
     onOpenRoutines: () -> Unit = {},
+    onOpenReminders: () -> Unit = {},
     onOpenClassicHome: () -> Unit = {}
 ) {
     // Bounded window + aggregates from the ViewModel: the home no longer
@@ -387,6 +388,8 @@ fun HomeDeskScreen(
             "shortcuts" -> DeskShortcutsCard(
                 onOpenNews = onOpenNews,
                 onOpenNotes = onOpenClassicHome,
+                onOpenLens = onOpenLens,
+                onOpenReminders = onOpenReminders,
                 onOpenRoutines = onOpenRoutines,
                 onOpenAssistant = onOpenAssistant,
                 onOpenSearch = { viewModel.selectTab(MainNavTab.BUSCAR) },
@@ -955,6 +958,8 @@ private fun DeskSharedCard(entries: List<EntryWithRelations>, onClick: (Long) ->
 private fun DeskShortcutsCard(
     onOpenNews: () -> Unit,
     onOpenNotes: () -> Unit,
+    onOpenLens: () -> Unit,
+    onOpenReminders: () -> Unit,
     onOpenRoutines: () -> Unit,
     onOpenAssistant: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -963,6 +968,8 @@ private fun DeskShortcutsCard(
     val actions = listOf(
         DeskShortcuts.NEWS to onOpenNews,
         DeskShortcuts.NOTES to onOpenNotes,
+        DeskShortcuts.LENS to onOpenLens,
+        DeskShortcuts.REMINDERS to onOpenReminders,
         DeskShortcuts.ROUTINES to onOpenRoutines,
         DeskShortcuts.ASSISTANT to onOpenAssistant,
         DeskShortcuts.SEARCH to onOpenSearch,

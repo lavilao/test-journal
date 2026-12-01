@@ -428,6 +428,9 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                                             onOpenSettings = { viewModel.selectTab(MainNavTab.SETTINGS) },
                                             onOpenNews = { screenState = AppScreen.News },
                                             onOpenRoutines = { screenState = AppScreen.Routines },
+                                            onOpenReminders = {
+                                                viewModel.selectTab(MainNavTab.NOTIFICACIONES)
+                                            },
                                             onOpenClassicHome = {
                                                 viewModel.selectTab(MainNavTab.TIMELINE)
                                             }
