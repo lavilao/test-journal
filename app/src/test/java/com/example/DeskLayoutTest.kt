@@ -39,7 +39,7 @@ class DeskLayoutTest {
     fun `moving past the edges is a no-op`() {
         val layout = DeskLayout()
         assertEquals(layout.order, layout.move("brief", -1).order)
-        assertEquals(layout.order, layout.move("shared", 1).order)
+        assertEquals(layout.order, layout.move(DeskCardCatalog.defaultOrder.last(), 1).order)
     }
 
     @Test
