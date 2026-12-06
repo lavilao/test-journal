@@ -1,9 +1,14 @@
 name: Branch validation and APK
 
 on:
+  # Every push to a long-lived branch, plus any PR. Work-in-progress branches
+  # build on demand (Actions → Run workflow) instead of burning CI per commit.
   push:
     branches:
-      - '**'
+      - main
+      - master
+      - 'fix/**'
+      - 'redesign/**'
   pull_request:
     branches:
       - main
