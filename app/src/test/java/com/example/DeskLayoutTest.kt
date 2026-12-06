@@ -39,7 +39,9 @@ class DeskLayoutTest {
     fun `moving past the edges is a no-op`() {
         val layout = DeskLayout()
         assertEquals(layout.order, layout.move("brief", -1).order)
-        assertEquals(layout.order, layout.move("shared", 1).order)
+        // The last card is a catalog detail; pin the edge, not the id, so
+        // adding a new card does not silently invalidate this test.
+        assertEquals(layout.order, layout.move(layout.order.last(), 1).order)
     }
 
     @Test
