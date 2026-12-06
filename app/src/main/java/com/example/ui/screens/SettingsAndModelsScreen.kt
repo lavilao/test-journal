@@ -50,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -475,36 +476,56 @@ fun SettingsAndModelsScreen(
                 onToggle = { expandHomeAndPlaces = !expandHomeAndPlaces }
             ) {
                 Column(modifier = Modifier.fillMaxWidth().testTag("widget_config_card")) {
-                    var artefactDesk by remember {
-                        mutableStateOf(com.example.data.DeskModePreferences.isEnabled(context))
+                    var deskFlavor by remember {
+                        mutableStateOf(com.example.data.DeskModePreferences.flavor(context))
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Escritorio de artefactos",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                    Text(
+                        text = "Pantalla de inicio",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                    )
+                    Text(
+                        text = when (deskFlavor) {
+                            com.example.data.DeskFlavor.NOTEBOOK ->
+                                "Cuaderno: escribe o dicta al abrir la app; la memoria queda debajo"
+                            com.example.data.DeskFlavor.ARTEFACT ->
+                                "Escritorio de artefactos: Inicio por tarjetas de pensamiento, notas, tareas y personas"
+                            com.example.data.DeskFlavor.CLASSIC ->
+                                "Inicio clásico: páginas, tablero y noticias"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    com.example.data.DeskFlavor.entries.forEach { flavor ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    deskFlavor = flavor
+                                    com.example.data.DeskModePreferences.setFlavor(context, flavor)
+                                }
+                                .padding(vertical = 4.dp)
+                                .testTag("desk_flavor_${flavor.name.lowercase()}")
+                        ) {
+                            RadioButton(
+                                selected = deskFlavor == flavor,
+                                onClick = {
+                                    deskFlavor = flavor
+                                    com.example.data.DeskModePreferences.setFlavor(context, flavor)
+                                }
                             )
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (artefactDesk) {
-                                    "Inicio por tarjetas: pensamiento, nota reciente, tareas, voz y personas"
-                                } else {
-                                    "Inicio clásico (páginas, tablero y noticias)"
+                                text = when (flavor) {
+                                    com.example.data.DeskFlavor.NOTEBOOK -> "Cuaderno (recomendado)"
+                                    com.example.data.DeskFlavor.ARTEFACT -> "Escritorio de artefactos"
+                                    com.example.data.DeskFlavor.CLASSIC -> "Inicio clásico"
                                 },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        Switch(
-                            checked = artefactDesk,
-                            onCheckedChange = { checked ->
-                                artefactDesk = checked
-                                com.example.data.DeskModePreferences.setEnabled(context, checked)
-                            },
-                            modifier = Modifier.testTag("artefact_desk_switch")
-                        )
                     }
                     HorizontalDivider(
                         modifier = Modifier.padding(vertical = 8.dp),

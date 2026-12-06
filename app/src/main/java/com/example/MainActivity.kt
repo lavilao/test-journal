@@ -47,6 +47,7 @@ import com.example.ui.components.GlassBottomBar
 import com.example.ui.components.GlassTab
 import com.example.ui.lens.LensScreen
 import com.example.ui.screens.AssistantScreen
+import com.example.ui.screens.DeskV2Screen
 import com.example.ui.screens.EntityExplorerScreen
 import com.example.ui.screens.EntryDetailScreen
 import com.example.ui.screens.EntryEditScreen
@@ -236,10 +237,12 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
     val realWeather by viewModel.realWeather.collectAsState()
     val darkTheme = isSystemInDarkTheme()
     val appContext = androidx.compose.ui.platform.LocalContext.current
-    // The Artefact desk is a Settings switch; on or off it owns the whole home
-    // route, so the two interfaces never appear side by side.
+    // One home at a time: classic brief, artefact cards or the v2 notebook.
+    // The Settings switch picks it; whichever is on owns the whole home route.
     remember(appContext) { com.example.data.DeskModePreferences.ensureLoaded(appContext) }
-    val artefactDeskEnabled by com.example.data.DeskModePreferences.artefactDesk.collectAsState()
+    val deskFlavor by com.example.data.DeskModePreferences.flavor.collectAsState()
+    val artefactDeskEnabled = deskFlavor == com.example.data.DeskFlavor.ARTEFACT
+    val notebookDeskEnabled = deskFlavor == com.example.data.DeskFlavor.NOTEBOOK
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner, viewModel) {
@@ -418,35 +421,44 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                         is AppScreen.Main -> {
                             when (currentTab) {
                                 MainNavTab.INICIO, MainNavTab.TIMELINE -> {
-                                    if (artefactDeskEnabled && currentTab == MainNavTab.INICIO) {
-                                        HomeDeskScreen(
-                                            viewModel = viewModel,
-                                            onNavigateToNewEntry = { screenState = AppScreen.Edit(null) },
-                                            onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
-                                            onOpenLens = { screenState = AppScreen.Lens },
-                                            onOpenAssistant = { screenState = AppScreen.Assistant },
-                                            onOpenSettings = { viewModel.selectTab(MainNavTab.SETTINGS) },
-                                            onOpenNews = { screenState = AppScreen.News },
-                                            onOpenRoutines = { screenState = AppScreen.Routines },
-                                            onOpenClassicHome = {
-                                                viewModel.selectTab(MainNavTab.TIMELINE)
-                                            }
-                                        )
-                                    } else {
-                                        NowBriefHomeScreen(
-                                            viewModel = viewModel,
-                                            onNavigateToNewEntry = { screenState = AppScreen.Edit(null) },
-                                            onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
-                                            onOpenLens = { screenState = AppScreen.Lens },
-                                            onOpenAssistant = { screenState = AppScreen.Assistant },
-                                            onOpenRoutines = { screenState = AppScreen.Routines },
-                                            onOpenNews = { screenState = AppScreen.News },
-                                            onBackToDesk = if (artefactDeskEnabled) {
-                                                ({ viewModel.selectTab(MainNavTab.INICIO) })
-                                            } else {
-                                                null
-                                            }
-                                        )
+                                    when {
+                                        notebookDeskEnabled && currentTab == MainNavTab.INICIO ->
+                                            DeskV2Screen(
+                                                viewModel = viewModel,
+                                                onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
+                                                onOpenLens = { screenState = AppScreen.Lens },
+                                                onOpenSettings = { viewModel.selectTab(MainNavTab.SETTINGS) },
+                                                onOpenMemories = { viewModel.selectTab(MainNavTab.TIMELINE) }
+                                            )
+                                        artefactDeskEnabled && currentTab == MainNavTab.INICIO ->
+                                            HomeDeskScreen(
+                                                viewModel = viewModel,
+                                                onNavigateToNewEntry = { screenState = AppScreen.Edit(null) },
+                                                onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
+                                                onOpenLens = { screenState = AppScreen.Lens },
+                                                onOpenAssistant = { screenState = AppScreen.Assistant },
+                                                onOpenSettings = { viewModel.selectTab(MainNavTab.SETTINGS) },
+                                                onOpenNews = { screenState = AppScreen.News },
+                                                onOpenRoutines = { screenState = AppScreen.Routines },
+                                                onOpenClassicHome = {
+                                                    viewModel.selectTab(MainNavTab.TIMELINE)
+                                                }
+                                            )
+                                        else ->
+                                            NowBriefHomeScreen(
+                                                viewModel = viewModel,
+                                                onNavigateToNewEntry = { screenState = AppScreen.Edit(null) },
+                                                onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
+                                                onOpenLens = { screenState = AppScreen.Lens },
+                                                onOpenAssistant = { screenState = AppScreen.Assistant },
+                                                onOpenRoutines = { screenState = AppScreen.Routines },
+                                                onOpenNews = { screenState = AppScreen.News },
+                                                onBackToDesk = if (artefactDeskEnabled || notebookDeskEnabled) {
+                                                    ({ viewModel.selectTab(MainNavTab.INICIO) })
+                                                } else {
+                                                    null
+                                                }
+                                            )
                                     }
                                 }
                                 MainNavTab.BUSCAR, MainNavTab.VAULT, MainNavTab.SEARCH -> GoogleUniversalSearchScreen(
@@ -544,7 +556,9 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                 }
 
                 // Floating NowBrief liquid-glass capsule dock across all Main tabs
-                if (screenState is AppScreen.Main && (!artefactDeskEnabled || currentTab != MainNavTab.INICIO)) {
+                val deskOwnsHome = (artefactDeskEnabled || notebookDeskEnabled) &&
+                    currentTab == MainNavTab.INICIO
+                if (screenState is AppScreen.Main && !deskOwnsHome) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
