@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -92,6 +93,7 @@ import com.example.data.DeskShortcuts
 import com.example.data.model.EntryWithRelations
 import com.example.data.model.JournalEntry
 import com.example.media.PlaybackState
+import com.example.media.RecordingState
 import com.example.semantic.BriefEntry
 import com.example.semantic.DeskBrief
 import com.example.semantic.DeskBriefEngine
@@ -107,6 +109,7 @@ import com.example.ui.theme.TerracottaAccent
 import com.example.viewmodel.JournalViewModel
 import com.example.viewmodel.MainNavTab
 import com.example.widget.WidgetConfig
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -247,8 +250,15 @@ fun HomeDeskScreen(
     val captureText by viewModel.quickCaptureText.collectAsState()
     val connections by viewModel.deskConnections.collectAsState()
     var ownDictation by remember { mutableStateOf(false) }
+    var voiceCaptureOpen by rememberSaveable { mutableStateOf(false) }
+    var voiceEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var voiceStartPending by remember { mutableStateOf(false) }
+    var dictationPermissionPending by remember { mutableStateOf(false) }
     val playbackState by viewModel.playbackState.collectAsState()
     val playingPath by viewModel.currentPlayingPath.collectAsState()
+    val recordingState by viewModel.recordingState.collectAsState()
+    val liveVoiceTranscript by viewModel.liveRecordingTranscript.collectAsState()
+    val voicePartialTranscript by viewModel.partialTranscript.collectAsState()
 
     fun startCaptureDictation() {
         ownDictation = true
@@ -265,10 +275,40 @@ fun HomeDeskScreen(
         )
     }
 
+    fun beginVoiceNote() {
+        viewModel.saveEntry(
+            title = "Nota de voz",
+            body = "",
+            iconEmoji = "🎙️",
+            status = "Inbox",
+            onComplete = { entryId ->
+                voiceEntryId = entryId
+                runCatching { viewModel.startVoiceRecordingWithDictation() }
+                    .onSuccess { voiceStartPending = false }
+                    .onFailure {
+                        voiceEntryId = null
+                        voiceStartPending = false
+                        voiceCaptureOpen = false
+                        Toast.makeText(context, "No se pudo iniciar la grabación", Toast.LENGTH_SHORT).show()
+                    }
+            }
+        )
+    }
+
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) startCaptureDictation() else ownDictation = false
+        if (granted && voiceCaptureOpen && voiceStartPending) {
+            beginVoiceNote()
+        } else if (granted && dictationPermissionPending) {
+            dictationPermissionPending = false
+            startCaptureDictation()
+        } else {
+            voiceStartPending = false
+            dictationPermissionPending = false
+            voiceCaptureOpen = false
+            if (!granted) Toast.makeText(context, "Se necesita permiso de micrófono", Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun stopOwnDictation() {
@@ -285,17 +325,46 @@ fun HomeDeskScreen(
         ) {
             startCaptureDictation()
         } else {
+            dictationPermissionPending = true
             audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
     fun openCapture(dictate: Boolean) {
+        voiceCaptureOpen = false
         viewModel.setQuickCaptureOpen(true)
         if (dictate) toggleCaptureDictation()
     }
 
+    fun openVoiceCapture() {
+        voiceCaptureOpen = true
+        voiceStartPending = true
+        viewModel.closeQuickCapture()
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            beginVoiceNote()
+        } else {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    fun finishVoiceCapture() {
+        val entryId = voiceEntryId ?: return
+        voiceEntryId = null
+        viewModel.stopVoiceRecording(entryId, title = "Nota de voz")
+        voiceCaptureOpen = false
+    }
+
     DisposableEffect(Unit) {
-        onDispose { stopOwnDictation() }
+        onDispose {
+            stopOwnDictation()
+            if (voiceCaptureOpen) {
+                voiceEntryId?.let { viewModel.stopVoiceRecording(it, title = "Nota de voz") }
+                voiceEntryId = null
+                voiceCaptureOpen = false
+            }
+        }
     }
 
     fun toggleDeskTask(task: DeskTaskItem) {
@@ -439,26 +508,11 @@ fun HomeDeskScreen(
                             onClick = { customizeOpen = true }
                         )
                     } else {
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                visibleCards
-                                    .filterIndexed { index, _ -> index % 2 == 0 }
-                                    .forEach { id -> TodoSlot(id) }
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                visibleCards
-                                    .filterIndexed { index, _ -> index % 2 == 1 }
-                                    .forEach { id -> TodoSlot(id) }
-                            }
+                            visibleCards.forEach { id -> TodoSlot(id) }
                         }
                     }
                 }
@@ -566,7 +620,7 @@ fun HomeDeskScreen(
 
         // Capture cluster, as in Artefact: write and dictate, nothing else.
         // The assistant and the camera stay reachable with a long press.
-        if (!captureOpen) {
+        if (!captureOpen && !voiceCaptureOpen) {
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -577,13 +631,13 @@ fun HomeDeskScreen(
             ) {
                 DeskCircleAction(
                     icon = Icons.Default.Mic,
-                    label = "Dictar",
-                    onClick = { openCapture(dictate = true) },
+                    label = "Grabar voz",
+                    onClick = { openVoiceCapture() },
                     onLongClick = onOpenAssistant
                 )
                 DeskCircleAction(
                     icon = Icons.Default.Add,
-                    label = "Nueva nota",
+                    label = "Escribir nota",
                     onClick = { openCapture(dictate = false) },
                     onLongClick = onOpenLens,
                     primary = true
@@ -591,7 +645,7 @@ fun HomeDeskScreen(
             }
         }
 
-        if (captureOpen) {
+        if (captureOpen && !voiceCaptureOpen) {
             DeskCapturePanel(
                 text = captureText,
                 onTextChange = { viewModel.setQuickCaptureText(it) },
@@ -629,6 +683,33 @@ fun HomeDeskScreen(
                         viewModel.clearQuickCapture()
                     }
                 },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 92.dp)
+            )
+        }
+
+        if (voiceCaptureOpen) {
+            DeskDictationPanel(
+                transcript = liveVoiceTranscript,
+                partial = voicePartialTranscript,
+                listening = recordingState == RecordingState.RECORDING || voiceStartPending,
+                starting = voiceStartPending,
+                onMic = { finishVoiceCapture() },
+                onClose = {
+                    if (voiceStartPending) {
+                        Unit
+                    } else if (recordingState == RecordingState.RECORDING) {
+                        finishVoiceCapture()
+                    } else {
+                        voiceCaptureOpen = false
+                        voiceStartPending = false
+                    }
+                },
+                onSave = { finishVoiceCapture() },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
@@ -689,8 +770,8 @@ private fun DeskHeader(
                 text = "Tus artefactos",
                 style = MaterialTheme.typography.headlineLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 34.sp,
-                    lineHeight = 38.sp
+                    fontSize = 29.sp,
+                    lineHeight = 34.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -1188,6 +1269,171 @@ private fun DeskCapturePanel(
                 }
                 TextButton(onClick = onSave, enabled = text.isNotBlank()) {
                     Text("Guardar")
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A recorder surface, deliberately different from the text capture card:
+ * big listening state, waveform and a single stop/save action. The typed card
+ * is for writing; this one is for talking.
+ */
+@Composable
+private fun DeskDictationPanel(
+    transcript: String,
+    partial: String,
+    listening: Boolean,
+    starting: Boolean,
+    onMic: () -> Unit,
+    onClose: () -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var elapsedSeconds by remember { mutableStateOf(0) }
+    LaunchedEffect(listening) {
+        elapsedSeconds = 0
+        while (listening) {
+            delay(1_000)
+            elapsedSeconds += 1
+        }
+    }
+    val liveText = partial.ifBlank { transcript }
+    val elapsed = "%d:%02d".format(elapsedSeconds / 60, elapsedSeconds % 60)
+
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+        shadowElevation = 18.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("desk_dictation_panel")
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (listening) Color(0xFFE53935)
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        )
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = when {
+                            starting -> "Preparando grabación"
+                            listening -> "Grabando nota de voz"
+                            else -> "Nota de voz"
+                        },
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = when {
+                            starting -> "Creando tu nota de voz…"
+                            listening -> "Habla con naturalidad · $elapsed"
+                            else -> "Revisa y guarda · $elapsed"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onClose, enabled = !starting, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Descartar nota de voz",
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(10, 20, 32, 18, 26, 14, 22).forEach { height ->
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 3.dp)
+                            .size(width = 4.dp, height = height.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (listening) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+                                } else {
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                }
+                            )
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (listening) {
+                Text(
+                    text = liveText.ifBlank { "Escuchando…" },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (liveText.isBlank()) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                )
+            } else {
+                // Read-only for now: the ViewModel has no live-transcript
+                // edit path while the note is still being assembled, so the
+                // panel must not offer a field that silently ignores input.
+                Text(
+                    text = transcript.ifBlank { "Aquí aparecerá lo que dictaste…" },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (transcript.isBlank()) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    minLines = 2,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("desk_dictation_field")
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (listening) "El audio se guarda con la nota" else "Revisa la transcripción antes de guardar",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                if (starting) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else if (listening) {
+                    Button(onClick = onMic) {
+                        Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Detener")
+                    }
+                } else {
+                    TextButton(onClick = onClose) { Text("Descartar") }
+                    Button(onClick = onSave, enabled = transcript.isNotBlank()) { Text("Guardar nota") }
                 }
             }
         }

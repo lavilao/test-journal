@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -81,18 +84,18 @@ fun WeeklyHealthTrendsCard(
             .fillMaxWidth()
             .testTag("weekly_health_trends_card"),
         cornerRadius = 22.dp,
-        contentPadding = 18.dp
+        contentPadding = 16.dp
     ) {
         Column(
             modifier = Modifier.animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
         ) {
-            // Header: Title + Health Connect / Sensor status pill
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            // Mobile-first header: title gets its own line and source badge is
+            // kept horizontal below it instead of being squeezed into a column.
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(
                         shape = CircleShape,
                         color = activeColor.copy(alpha = 0.12f),
@@ -112,16 +115,19 @@ fun WeeklyHealthTrendsCard(
                         }
                     }
                     Spacer(modifier = Modifier.width(10.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Tendencias Semanales",
+                            text = "Tendencias semanales",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Activity Recognition & Health Connect",
+                            text = "Actividad y salud",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
                         )
                     }
                 }
@@ -131,7 +137,10 @@ fun WeeklyHealthTrendsCard(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = badgeColor.copy(alpha = 0.12f),
-                    modifier = Modifier.then(
+                    modifier = Modifier
+                        .align(Alignment.Start)
+                        .padding(start = 46.dp, top = 8.dp)
+                        .then(
                         if (onConnectHealthClick != null) Modifier.clickable(onClick = onConnectHealthClick) else Modifier
                     )
                 ) {
@@ -152,7 +161,9 @@ fun WeeklyHealthTrendsCard(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 10.sp
                             ),
-                            color = badgeColor
+                            color = badgeColor,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -162,7 +173,9 @@ fun WeeklyHealthTrendsCard(
 
             // Metric Selector Chips
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
@@ -175,7 +188,7 @@ fun WeeklyHealthTrendsCard(
                             modifier = Modifier.size(16.dp)
                         )
                     },
-                    label = { Text("Pasos") },
+                    label = { Text("Pasos", maxLines = 1, softWrap = false) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = HealthStepsColor.copy(alpha = 0.15f),
                         selectedLabelColor = HealthStepsColor
@@ -192,7 +205,7 @@ fun WeeklyHealthTrendsCard(
                             modifier = Modifier.size(16.dp)
                         )
                     },
-                    label = { Text("Sueño") },
+                    label = { Text("Sueño", maxLines = 1, softWrap = false) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = HealthSleepColor.copy(alpha = 0.15f),
                         selectedLabelColor = HealthSleepColor
@@ -209,7 +222,7 @@ fun WeeklyHealthTrendsCard(
                             modifier = Modifier.size(16.dp)
                         )
                     },
-                    label = { Text("Actividad") },
+                    label = { Text("Actividad", maxLines = 1, softWrap = false) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = HealthActivityColor.copy(alpha = 0.15f),
                         selectedLabelColor = HealthActivityColor
@@ -246,11 +259,7 @@ fun WeeklyHealthTrendsCard(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
@@ -277,7 +286,7 @@ fun WeeklyHealthTrendsCard(
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(bottom = 4.dp)
+                        modifier = Modifier.padding(top = 6.dp)
                     ) {
                         Text(
                             text = "${it.dayLabel} · ${it.date.dayOfMonth}/${it.date.monthValue}",
@@ -305,26 +314,36 @@ fun WeeklyHealthTrendsCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Weekly Summary Bottom Pills
-            Row(
+            // Weekly Summary Bottom Pills, two rows for comfortable mobile reading.
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SummaryPill(
-                    label = "Promedio pasos",
-                    value = "${trends.averageDailySteps}/día",
-                    color = HealthStepsColor
-                )
-                SummaryPill(
-                    label = "Promedio sueño",
-                    value = "${trends.averageSleepMinutes / 60}h ${trends.averageSleepMinutes % 60}m",
-                    color = HealthSleepColor
-                )
-                SummaryPill(
-                    label = "Total activo",
-                    value = "${trends.totalActiveMinutes} min",
-                    color = HealthActivityColor
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SummaryPill(
+                        label = "Promedio pasos",
+                        value = "${trends.averageDailySteps}/día",
+                        color = HealthStepsColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SummaryPill(
+                        label = "Promedio sueño",
+                        value = "${trends.averageSleepMinutes / 60}h ${trends.averageSleepMinutes % 60}m",
+                        color = HealthSleepColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    SummaryPill(
+                        label = "Total activo",
+                        value = "${trends.totalActiveMinutes} min",
+                        color = HealthActivityColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -465,12 +484,13 @@ private fun WeeklyHealthBarChart(
 private fun SummaryPill(
     label: String,
     value: String,
-    color: Color
+    color: Color,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = color.copy(alpha = 0.08f),
-        modifier = Modifier.padding(horizontal = 2.dp)
+        modifier = modifier
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

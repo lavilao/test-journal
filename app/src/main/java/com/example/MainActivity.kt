@@ -544,7 +544,7 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                 }
 
                 // Floating NowBrief liquid-glass capsule dock across all Main tabs
-                if (screenState is AppScreen.Main) {
+                if (screenState is AppScreen.Main && (!artefactDeskEnabled || currentTab != MainNavTab.INICIO)) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()

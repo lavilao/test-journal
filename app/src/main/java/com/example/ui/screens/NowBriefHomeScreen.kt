@@ -457,7 +457,7 @@ fun NowBriefHomeScreen(
                                     text = timeFormat.format(Date(nowMillis)),
                                     style = MaterialTheme.typography.titleLarge.tabular.copy(
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 24.sp
+                                        fontSize = 22.sp
                                     ),
                                     color = heroColor
                                 )

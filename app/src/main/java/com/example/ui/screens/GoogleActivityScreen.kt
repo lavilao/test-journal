@@ -134,8 +134,8 @@ fun GoogleActivityScreen(
             .testTag("google_activity_screen")
     ) {
         GlassTopBar(
-            title = "Actividad del Dispositivo",
-            subtitle = "Salud digital, rutinas y registros locales",
+            title = "Actividad",
+            subtitle = "Salud, rutinas y actividad local",
             actions = {
                 IconButton(onClick = {
                     viewModel.refreshRecentActivity()
@@ -248,9 +248,7 @@ fun GoogleActivityScreen(
                             }
                         }
                         Text(
-                            text = "Todo viene del registro de uso del propio " +
-                                "teléfono (UsageStats local) y del sensor de pasos; " +
-                                "nada sale del dispositivo.",
+                            text = "Datos locales del dispositivo; nada se comparte.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp)
@@ -640,4 +638,3 @@ fun GoogleActivityScreen(
         }
     }
 }
-
