@@ -23,4 +23,14 @@ object DeskShortcuts {
         DeskShortcut(SEARCH, "Búsqueda universal", "Buscar en notas, archivos y contenido"),
         DeskShortcut(SETTINGS, "Ajustes", "Configurar la aplicación y sus módulos")
     )
+
+    /**
+     * The home used to be a desk with a card holding [classic]. The home is now
+     * the notes screen itself, so the destinations that only lived on the desk
+     * (news, routines, assistant, settings) hang off the notes header.
+     */
+    val homeHeader: List<DeskShortcut> = listOf(NEWS, ROUTINES, ASSISTANT, SETTINGS)
+        .mapNotNull { id -> classic.firstOrNull { it.id == id } }
+
+    fun byId(id: String): DeskShortcut? = classic.firstOrNull { it.id == id }
 }

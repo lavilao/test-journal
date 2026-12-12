@@ -44,7 +44,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RssFeed
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
@@ -81,6 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.DeskShortcuts
 import com.example.rss.RssArticle
 import com.example.ui.components.CityPickerModal
 import com.example.ui.components.GoogleBlue
@@ -117,7 +120,8 @@ fun TimelineScreen(
     onOpenLens: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
     onOpenRoutines: () -> Unit = {},
-    onOpenNews: () -> Unit = {}
+    onOpenNews: () -> Unit = {},
+    onOpenSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -299,6 +303,19 @@ fun TimelineScreen(
                             activityPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
                         },
                         onSettingsClick = { viewModel.selectTab(MainNavTab.SETTINGS) }
+                    )
+                }
+
+                // This screen IS the app home now, so the destinations that
+                // used to live on the removed desk home (news, routines,
+                // assistant, settings) hang off the header instead of being
+                // buried behind another layer.
+                item {
+                    HomeHeaderActions(
+                        onOpenNews = onOpenNews,
+                        onOpenRoutines = onOpenRoutines,
+                        onOpenAssistant = onOpenAssistant,
+                        onOpenSettings = onOpenSettings
                     )
                 }
 
@@ -866,7 +883,16 @@ fun TimelineScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(
                                     selected = selectedFeedView == HomeFeedView.NOTICIAS,
-                                    onClick = { selectedFeedView = HomeFeedView.NOTICIAS },
+                                    // Tapping the news chip while already on
+                                    // news opens the full browser, so the old
+                                    // "Ver todas" affordance is not needed.
+                                    onClick = {
+                                        if (selectedFeedView == HomeFeedView.NOTICIAS) {
+                                            onOpenNews()
+                                        } else {
+                                            selectedFeedView = HomeFeedView.NOTICIAS
+                                        }
+                                    },
                                     leadingIcon = {
                                         Icon(Icons.Default.RssFeed, contentDescription = null, modifier = Modifier.size(16.dp))
                                     },
@@ -907,20 +933,6 @@ fun TimelineScreen(
                                     contentDescription = "Actualizar",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            // Full news browser with source filters — the
-                            // same screen the Samsung digest opens (parity).
-                            if (selectedFeedView == HomeFeedView.NOTICIAS) {
-                                Text(
-                                    text = "Ver todas ›",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = GoogleBlue,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable(onClick = onOpenNews)
-                                        .padding(horizontal = 8.dp, vertical = 6.dp)
                                 )
                             }
                         }
@@ -1184,6 +1196,64 @@ fun TimelineScreen(
 
     // Leaving the memories tab also exits multi-select.
     BackHandler(enabled = selectionMode) { exitSelection() }
+}
+
+/**
+ * The four destinations that used to be a card on the desk home, now a row
+ * of chips on the notes home. Rendered from [DeskShortcuts.homeHeader] so the
+ * labels stay in one place.
+ */
+@Composable
+private fun HomeHeaderActions(
+    onOpenNews: () -> Unit,
+    onOpenRoutines: () -> Unit,
+    onOpenAssistant: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val actions: Map<String, Pair<androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>> = mapOf(
+        DeskShortcuts.NEWS to (Icons.Default.RssFeed to onOpenNews),
+        DeskShortcuts.ROUTINES to (Icons.Default.AutoAwesome to onOpenRoutines),
+        DeskShortcuts.ASSISTANT to (Icons.Default.SmartToy to onOpenAssistant),
+        DeskShortcuts.SETTINGS to (Icons.Default.Settings to onOpenSettings)
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .testTag("home_header_actions"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        DeskShortcuts.homeHeader.forEach { shortcut ->
+            val (icon, onClick) = actions[shortcut.id] ?: return@forEach
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable(onClick = onClick)
+                    .testTag("home_action_${shortcut.id}")
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = shortcut.label,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = shortcut.label,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
