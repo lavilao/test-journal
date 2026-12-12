@@ -43,6 +43,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.speech.hotword.HotwordService
+import com.example.ui.components.AmbientSkyHost
+import com.example.ui.components.AmbientSystemBars
 import com.example.ui.components.GlassBottomBar
 import com.example.ui.components.GlassTab
 import com.example.ui.lens.LensScreen
@@ -61,9 +63,9 @@ import com.example.ui.screens.TimelineScreen
 import com.example.ui.screens.VaultExplorerScreen
 import com.example.ui.screens.VoiceAndAssistantScreen
 import com.example.ui.theme.NowBriefTheme
+import com.example.wallpaper.AmbientWeight
 import com.example.viewmodel.JournalViewModel
 import com.example.viewmodel.MainNavTab
-import com.example.wallpaper.NowBriefAppBackground
 import kotlinx.coroutines.flow.MutableStateFlow
 
 sealed interface AppScreen {
@@ -333,7 +335,25 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
         }
     }
 
-    NowBriefTheme(darkTheme = darkTheme) {
+    // The sky belongs to the app, not to a tab: every destination renders
+    // over the same ambient layer and only picks how strongly it shows
+    // through. Editors and readers take the quiet end of the scale so ink
+    // stays crisp; the camera lens steps aside entirely.
+    val ambientWeight: AmbientWeight = when (val current = screenState) {
+        is AppScreen.Lens -> AmbientWeight.NONE
+        is AppScreen.Edit -> AmbientWeight.QUIET
+        is AppScreen.Main -> when (currentTab) {
+            MainNavTab.INICIO, MainNavTab.TIMELINE -> AmbientWeight.QUIET
+            MainNavTab.ACTIVIDAD, MainNavTab.NOTIFICACIONES -> AmbientWeight.FULL
+            MainNavTab.SETTINGS -> AmbientWeight.SUBTLE
+            else -> AmbientWeight.FULL
+        }
+        is AppScreen.Detail, is AppScreen.Assistant,
+        is AppScreen.VoiceSettings, is AppScreen.Routines, is AppScreen.News -> AmbientWeight.SUBTLE
+    }
+
+    NowBriefTheme(darkTheme = darkTheme, translucent = ambientWeight != AmbientWeight.NONE) {
+        AmbientSystemBars(darkTheme = darkTheme)
         // Handle system back button for sub-screens
         when (val screen = screenState) {
             is AppScreen.Edit -> {
@@ -390,6 +410,10 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
             }
         }
 
+        AmbientSkyHost(
+            weatherCode = realWeather.weatherCode,
+            weight = ambientWeight
+        ) {
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -400,15 +424,6 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (screenState !is AppScreen.Lens) {
-                    val isHomeTab = screenState is AppScreen.Main &&
-                        currentTab == MainNavTab.INICIO
-                    NowBriefAppBackground(
-                        modifier = Modifier.fillMaxSize(),
-                        weatherCode = realWeather.weatherCode,
-                        isHomeScreen = isHomeTab
-                    )
-                }
                 AnimatedContent(
                     targetState = screenState,
                     transitionSpec = { fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(140)) },
@@ -539,6 +554,7 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                     }
                 }
             }
+        }
         }
     }
 }

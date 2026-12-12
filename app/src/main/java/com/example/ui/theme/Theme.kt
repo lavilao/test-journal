@@ -104,13 +104,48 @@ private val NowBriefLightColorScheme = lightColorScheme(
     outline = NowBriefOutlineLight
 )
 
+/**
+ * The same schemes, but with translucent surfaces.
+ *
+ * Used when the atmospheric backdrop is drawn behind the app: the opaque
+ * `surface`/`surfaceVariant`/`background` would paint over the sky and leave
+ * only the margins visible, which is what made the sky feel like a home-only
+ * decoration. With [translucent] every card, chip and dock lets the sky
+ * through, so the same components keep working on top of it.
+ *
+ * [translucent] is false on [NowBriefTheme]'s default path, so screens that
+ * still want solid paper (nothing behind them) are unchanged.
+ */
+fun NowBriefColorScheme(
+    darkTheme: Boolean,
+    translucent: Boolean
+): androidx.compose.material3.ColorScheme {
+    val base = if (darkTheme) NowBriefDarkColorScheme else NowBriefLightColorScheme
+    if (!translucent) return base
+    fun scrim(alpha: Float) =
+        if (darkTheme) android.graphics.Color.argb((alpha * 255).toInt(), 0x20, 0x20, 0x1F)
+            .let { androidx.compose.ui.graphics.Color(it) }
+        else android.graphics.Color.argb((alpha * 255).toInt(), 0xFF, 0xFF, 0xFF)
+            .let { androidx.compose.ui.graphics.Color(it) }
+    return base.copy(
+        background = scrim(0f),
+        surface = scrim(if (darkTheme) 0.55f else 0.66f),
+        surfaceVariant = scrim(if (darkTheme) 0.65f else 0.72f),
+        surfaceContainer = scrim(if (darkTheme) 0.58f else 0.68f),
+        surfaceContainerHigh = scrim(if (darkTheme) 0.70f else 0.80f),
+        surfaceContainerLow = scrim(if (darkTheme) 0.45f else 0.55f),
+        surfaceContainerLowest = scrim(if (darkTheme) 0.35f else 0.45f)
+    )
+}
+
 @Composable
 fun NowBriefTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    translucent: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) NowBriefDarkColorScheme else NowBriefLightColorScheme,
+        colorScheme = NowBriefColorScheme(darkTheme = darkTheme, translucent = translucent),
         typography = Typography,
         content = content
     )

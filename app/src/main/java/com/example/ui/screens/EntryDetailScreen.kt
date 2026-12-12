@@ -369,12 +369,14 @@ fun EntryDetailScreen(
         }
     }
 
+    // Transparent scaffold: the ambient sky reads through the reader/editor.
+    // The translucent theme surface on each bar keeps the chrome legible.
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.background,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
             ) {
                 Row(

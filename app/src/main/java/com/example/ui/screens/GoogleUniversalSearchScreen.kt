@@ -159,9 +159,11 @@ fun GoogleUniversalSearchScreen(
             .fillMaxSize()
             .testTag("universal_search_screen")
     ) {
-        // Frosted Glass Search Header Bar extending cleanly beneath status bar
+        // Frosted Glass Search Header Bar extending cleanly beneath status bar.
+        // Translucent on purpose: the ambient sky keeps running behind the
+        // header instead of stopping at a paper-coloured band.
         Surface(
-            color = MaterialTheme.colorScheme.background,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
             tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {

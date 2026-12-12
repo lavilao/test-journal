@@ -8,7 +8,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -251,10 +250,12 @@ fun TimelineScreen(
     // re-ranked by the local AI).
     val searchResults = semanticSearch.hits
 
+    // No opaque background here: this screen is the home and now sits on the
+    // ambient sky, which supplies both the tint and the weather. Painting the
+    // scheme background would hide the very thing the app is meant to show.
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .testTag("timeline_screen_root")
     ) {
         PullToRefreshBox(

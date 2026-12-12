@@ -106,7 +106,14 @@ fun SunGradientBackground(
     weatherCode: Int? = null,
     overridePhase: Phase? = null,
     overrideWeather: AtmosphereWeather? = null,
-    animateParticles: Boolean = true
+    animateParticles: Boolean = true,
+    /**
+     * 0f..1f: how far the sky is allowed to fall towards the paper colour at
+     * the bottom of the screen. Content that draws dark text straight on the
+     * sky (list headings, editors) raises this so the lower half stays a
+     * readable paper, while a full-weight sky is free to reach the horizon.
+     */
+    legibilityFloor: Float = 0f
 ) {
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
@@ -444,16 +451,35 @@ fun SunGradientBackground(
             else -> Unit
         }
 
-        // 6. Calm horizon blend so liquid-glass cards & bottom capsule remain crisp
+        // 6. Calm horizon blend so liquid-glass cards & bottom capsule remain crisp.
+        //    The floor lifts the lower half towards the paper colour on screens
+        //    that put dark ink straight on the sky, which is what keeps the
+        //    notes list readable now that the sky is behind every screen.
+        val floorAlpha = (0.82f + 0.15f * legibilityFloor.coerceIn(0f, 1f)).coerceAtMost(1f)
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color.Transparent, palette.bottom.copy(alpha = 0.82f)),
+                colors = listOf(Color.Transparent, palette.bottom.copy(alpha = floorAlpha)),
                 startY = h * 0.56f,
                 endY = h
             ),
             topLeft = Offset(0f, h * 0.56f),
             size = Size(w, h * 0.44f)
         )
+        if (legibilityFloor > 0.01f) {
+            val paper = if (isDark) Color(0xFF16161A) else Color(0xFFFBFAF8)
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        paper.copy(alpha = 0.55f * legibilityFloor.coerceIn(0f, 1f))
+                    ),
+                    startY = h * 0.42f,
+                    endY = h
+                ),
+                topLeft = Offset(0f, h * 0.42f),
+                size = Size(w, h * 0.58f)
+            )
+        }
 
         // 7. Adaptive header-contrast protective scrim so clock, greeting, and icons stay readable
         val darkHeader = SunCycle.isDarkHeaderBackdrop(phase, weather, isDark)
