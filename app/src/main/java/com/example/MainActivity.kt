@@ -62,6 +62,7 @@ import com.example.ui.screens.TimelineScreen
 import com.example.ui.screens.VaultExplorerScreen
 import com.example.ui.screens.VoiceAndAssistantScreen
 import com.example.ui.theme.NowBriefTheme
+import com.example.wallpaper.AmbientWeight
 import com.example.viewmodel.JournalViewModel
 import com.example.viewmodel.MainNavTab
 import kotlinx.coroutines.flow.MutableStateFlow
