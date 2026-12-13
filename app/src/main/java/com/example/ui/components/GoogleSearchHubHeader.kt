@@ -51,6 +51,7 @@ fun GoogleSearchHubHeader(
     telemetry: LifeHubTelemetry,
     nextReminder: LocalReminder?,
     weather: RealWeatherData = RealWeatherData(),
+    solarLabel: String = "",
     calendarEvent: DeviceCalendarEvent? = null,
     onVoiceClick: () -> Unit,
     onCameraClick: () -> Unit,
@@ -98,6 +99,7 @@ fun GoogleSearchHubHeader(
         // Pixel-Style "At a Glance" Widget (Transparent & Borderless)
         AtAGlanceBar(
             weather = weather,
+            solarLabel = solarLabel,
             nextReminder = nextReminder,
             calendarEvent = calendarEvent,
             telemetry = telemetry,

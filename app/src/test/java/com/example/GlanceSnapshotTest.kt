@@ -4,6 +4,7 @@ import com.example.semantic.GlanceEvent
 import com.example.semantic.GlanceSnapshot
 import com.example.semantic.morningBriefLine
 import com.example.semantic.summaryLine
+import com.example.semantic.widgetHeaderLine
 import com.example.telemetry.RealWeatherData
 import com.example.wallpaper.SunCycle
 import org.junit.After
@@ -99,6 +100,17 @@ class GlanceSnapshotTest {
         )
         assertTrue(cachedTemp.hasRealWeather)
         assertEquals("Mañana. clima actual, 17 grados en Quito.", cachedTemp.morningBriefLine())
+    }
+
+    @Test
+    fun `widget weather toggle hides weather but keeps solar phase`() {
+        val snapshot = GlanceSnapshot.create(
+            weather = RealWeatherData(temperature = 18, weatherCode = 0, conditionText = "Despejado"),
+            nowMillis = at(9),
+            locale = Locale.forLanguageTag("es")
+        )
+        assertEquals("Mañana · Despejado · 18°", snapshot.widgetHeaderLine(showWeather = true))
+        assertEquals("Mañana", snapshot.widgetHeaderLine(showWeather = false))
     }
 
     @Test

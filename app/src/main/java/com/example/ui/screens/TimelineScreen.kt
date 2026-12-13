@@ -132,6 +132,7 @@ fun TimelineScreen(
     val rssArticles by viewModel.rssArticles.collectAsState()
     val isRssLoading by viewModel.isRssLoading.collectAsState()
     val realWeather by viewModel.realWeather.collectAsState()
+    val glanceSnapshot by viewModel.glanceSnapshot.collectAsState()
     val calendarEvents by viewModel.upcomingCalendarEvents.collectAsState()
     val deviceFiles by viewModel.deviceFilesResults.collectAsState()
     val deviceContacts by viewModel.deviceContactsResults.collectAsState()
@@ -285,6 +286,7 @@ fun TimelineScreen(
                         telemetry = telemetry,
                         nextReminder = nextReminder,
                         weather = realWeather,
+                        solarLabel = glanceSnapshot.solarLabel,
                         calendarEvent = calendarEvents.firstOrNull(),
                         onVoiceClick = onOpenAssistant,
                         onCameraClick = { showPhotoChoiceDialog = true },

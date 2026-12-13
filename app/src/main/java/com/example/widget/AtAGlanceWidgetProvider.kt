@@ -22,7 +22,7 @@ import com.example.data.model.LocalReminder
 import com.example.telemetry.DeviceLifeHubManager
 import com.example.telemetry.RealWeatherData
 import com.example.semantic.GlanceSnapshot
-import com.example.semantic.summaryLine
+import com.example.semantic.widgetHeaderLine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -128,7 +128,7 @@ class AtAGlanceWidgetProvider : AppWidgetProvider() {
                 latitude = coords?.first,
                 longitude = coords?.second
             )
-            val weatherText = glance.summaryLine()
+            val weatherText = glance.widgetHeaderLine(showWeather = WidgetConfig.weatherHeaderEnabled(app))
 
             // --- Next FUTURE calendar event (past events never show) ---
             val nextEvent = queryNextCalendarEvent(app)
@@ -265,7 +265,7 @@ class AtAGlanceWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(R.id.widget_date, data.dateText)
                     views.setTextViewText(
                         R.id.widget_weather,
-                        if (WidgetConfig.weatherHeaderEnabled(app)) data.weatherText else ""
+                        data.weatherText
                     )
 
                     views.setTextViewText(R.id.widget_page_title, pages[page].first)

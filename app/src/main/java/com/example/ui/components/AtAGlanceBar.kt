@@ -67,6 +67,7 @@ private data class GlanceChip(
 @Composable
 fun AtAGlanceBar(
     weather: RealWeatherData = RealWeatherData(),
+    solarLabel: String = "",
     nextReminder: LocalReminder? = null,
     calendarEvent: DeviceCalendarEvent? = null,
     telemetry: LifeHubTelemetry? = null,
@@ -203,7 +204,7 @@ fun AtAGlanceBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = formattedDate,
+                text = listOf(formattedDate, solarLabel.takeIf { it.isNotBlank() }).filterNotNull().joinToString(" · "),
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 19.sp,
