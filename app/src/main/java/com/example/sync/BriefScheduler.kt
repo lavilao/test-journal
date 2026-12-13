@@ -217,7 +217,7 @@ object BriefScheduler {
                     com.example.semantic.GlanceEvent(it.title, it.startMillis, it.location)
                 }
             )
-            snapshot.morningBriefLine()?.let { line -> sb.append(" ").append(line) }
+            snapshot.briefLine.let { line -> sb.append(" ").append(line) }
             next?.let { event ->
                 try {
                     val located = com.example.location.SpatialContextEngine.nextLocatedEvent(app)

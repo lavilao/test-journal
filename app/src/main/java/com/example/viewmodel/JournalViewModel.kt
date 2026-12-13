@@ -276,7 +276,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
         weather: RealWeatherData,
         events: List<DeviceCalendarEvent> = SyncHub.calendarEvents.value
     ): com.example.semantic.GlanceSnapshot {
-        val coords = com.example.wallpaper.SunCycle.lastCoordinates(application)
+        val coords = com.example.wallpaper.SunCycle.lastCoordinates(getApplication<Application>())
         val now = System.currentTimeMillis()
         val nextEvent = events.firstOrNull { it.endMillis > now }?.let { event ->
             com.example.semantic.GlanceEvent(event.title, event.startMillis, event.location)
