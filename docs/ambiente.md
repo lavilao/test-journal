@@ -52,3 +52,33 @@ Tres cosas hacen que el cielo se vea detrás sin romper la legibilidad:
 
 El fondo es 0 FPS en reposo cuando el clima es claro o nublado; sólo lluvia,
 nieve o tormenta animan partículas, y sólo por encima de `SUBTLE`.
+
+## El snapshot compartido
+
+`GlanceSnapshot` (`semantic/GlanceSnapshot.kt`) no es otra fuente de datos.
+Es una proyección pura de hechos que ya existen:
+
+- `WeatherService`: código, temperatura, condición y ciudad realmente cacheados.
+- `SyncHub.calendarEvents`: siguiente evento futuro, sólo si el permiso ya fue
+  concedido (no solicita permisos ni consulta otro calendario).
+- `SunCycle`: fase solar calculada localmente con la hora y las coordenadas
+  cacheadas; usa horas locales de fallback si aún no hay ubicación.
+
+`JournalViewModel` publica el snapshot como `StateFlow`. Lo vuelve a componer
+cuando cambia el clima o el calendario, y en el tick de un minuto que ya
+existía mientras la app está abierta. Así cambia Amanecer → Mañana aunque no
+haya una descarga nueva.
+
+Las superficies comparten proyecciones, no lógica duplicada:
+
+- **Fondo** consume código de clima + fase solar del snapshot para el cielo.
+- **Brief matutino** usa `briefLine`: fase, clima sólo cuando hay temperatura
+  real, y el evento futuro si existe; luego añade el cálculo de viaje espacial
+  existente como insight independiente.
+- **Widget At a Glance** muestra fase incluso sin clima, y fase + condición +
+  temperatura cuando hay lectura real. No inventa una temperatura.
+
+El snapshot no contiene aún pasos, tendencias, noticias, salud ni tareas. Esos
+sistemas tienen fuentes, permisos y frescuras distintas; agregarlos debe ser un
+cambio explícito en el productor y sus tests, nunca una lectura ad hoc desde una
+superficie.
