@@ -53,38 +53,6 @@ fun StaticNotionWorkspaceBackdrop(modifier: Modifier = Modifier) {
     )
 }
 
-/**
- * Unified app background: defaults to crisp zero-GPU Notion workspace paper/obsidian
- * (or renders low-power dynamic sky strictly when chosen in Settings and on Home).
- */
-@Composable
-fun NowBriefAppBackground(
-    modifier: Modifier = Modifier,
-    weatherCode: Int? = null,
-    isHomeScreen: Boolean = true
-) {
-    val context = LocalContext.current
-    val surfaceMode = remember(weatherCode, isHomeScreen) { SunCycle.getSurfaceMode(context) }
-    val resolvedCode = weatherCode ?: SunCycle.lastWeatherCode(context)
-
-    when (surfaceMode) {
-        AppSurfaceMode.STATIC_NOTION -> StaticNotionWorkspaceBackdrop(modifier = modifier)
-        AppSurfaceMode.CLASSIC_AURORA -> AuroraBackground(modifier = modifier)
-        AppSurfaceMode.DYNAMIC_LOW_POWER -> {
-            if (isHomeScreen) {
-                SunGradientBackground(
-                    modifier = modifier,
-                    weatherCode = resolvedCode,
-                    animateParticles = true
-                )
-            } else {
-                // Keep editor / reader / secondary screens calm & 0-FPS idle.
-                StaticNotionWorkspaceBackdrop(modifier = modifier)
-            }
-        }
-    }
-}
-
 private data class SkyPalette(
     val top: Color,
     val mid: Color,

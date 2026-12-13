@@ -28,7 +28,11 @@ object SunCycle {
     enum class AppSurfaceMode {
         /** Matte Notion-style workspace backdrop: 0 FPS idle GPU draw. */
         STATIC_NOTION,
-        /** Low-power atmospheric sky on Home (static unless raining/snowing). */
+        /**
+         * Low-power atmospheric sky behind every screen (static unless it is
+         * raining or snowing). Each screen picks how strongly it shows through
+         * via [AmbientWeight]; it is never switched off by the route.
+         */
         DYNAMIC_LOW_POWER,
         /** Calm static aurora gradient mesh: 0 FPS idle GPU draw. */
         CLASSIC_AURORA
