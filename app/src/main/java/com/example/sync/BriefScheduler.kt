@@ -17,6 +17,7 @@ import com.example.habit.HabitMiners
 import com.example.health.HealthConnectManager
 import com.example.repository.JournalRepository
 import com.example.telemetry.WeatherService
+import com.example.semantic.morningBriefLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -212,10 +213,10 @@ object BriefScheduler {
                 weather = weather,
                 nowMillis = System.currentTimeMillis(),
                 latitude = coords?.first,
-                longitude = coords?.second
+                longitude = coords?.second,
+                nextEvent = null
             )
-            snapshot.morningBriefLine()?.let { line -> sb.append(" ").append(line).append(".") }
-            sb.append(" ").append(snapshot.solarLabel).append(".")
+            snapshot.morningBriefLine()?.let { line -> sb.append(" ").append(line) }
         } catch (_: Exception) {}
 
         // First event + spatial travel estimate
