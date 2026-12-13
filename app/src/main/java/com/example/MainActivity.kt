@@ -32,7 +32,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,62 +62,9 @@ import com.example.ui.screens.TimelineScreen
 import com.example.ui.screens.VaultExplorerScreen
 import com.example.ui.screens.VoiceAndAssistantScreen
 import com.example.ui.theme.NowBriefTheme
-import com.example.wallpaper.AmbientWeight
 import com.example.viewmodel.JournalViewModel
 import com.example.viewmodel.MainNavTab
 import kotlinx.coroutines.flow.MutableStateFlow
-
-sealed interface AppScreen {
-    data class Main(val tab: MainNavTab) : AppScreen
-    data class Edit(val entryId: Long?, val parentEntryId: Long? = null) : AppScreen
-    data class Detail(val entryId: Long) : AppScreen
-    data object Assistant : AppScreen
-    data object Lens : AppScreen
-    data object VoiceSettings : AppScreen
-    data object Routines : AppScreen
-    data object News : AppScreen
-}
-
-/**
- * v1.7: encodes the current screen as a Bundle-friendly string so the
- * navigation state survives rotation and process death. Before this, a
- * kill while you read a note dropped you back on Inicio.
- */
-private val AppScreenSaver: Saver<AppScreen, String> = Saver(
-    save = { screen ->
-        when (screen) {
-            is AppScreen.Main -> "main:${screen.tab.name}"
-            is AppScreen.Edit -> "edit:${screen.entryId ?: -1L}:${screen.parentEntryId ?: -1L}"
-            is AppScreen.Detail -> "detail:${screen.entryId}"
-            AppScreen.Assistant -> "assistant"
-            AppScreen.Lens -> "lens"
-            AppScreen.VoiceSettings -> "voicesettings"
-            AppScreen.Routines -> "routines"
-            AppScreen.News -> "news"
-        }
-    },
-    restore = { value ->
-        val parts = value.split(":")
-        val arg = parts.getOrNull(1)
-        val arg2 = parts.getOrNull(2)
-        when (parts.firstOrNull()) {
-            "main" -> runCatching { AppScreen.Main(MainNavTab.valueOf(arg ?: "INICIO")) }
-                .getOrDefault(AppScreen.Main(MainNavTab.INICIO))
-            "edit" -> AppScreen.Edit(
-                entryId = arg?.toLongOrNull()?.takeIf { it > 0L },
-                parentEntryId = arg2?.toLongOrNull()?.takeIf { it > 0L }
-            )
-            "detail" -> arg?.toLongOrNull()?.let { AppScreen.Detail(it) }
-                ?: AppScreen.Main(MainNavTab.INICIO)
-            "assistant" -> AppScreen.Assistant
-            "lens" -> AppScreen.Lens
-            "voicesettings" -> AppScreen.VoiceSettings
-            "routines" -> AppScreen.Routines
-            "news" -> AppScreen.News
-            else -> AppScreen.Main(MainNavTab.INICIO)
-        }
-    }
-)
 
 class MainActivity : ComponentActivity() {
 
@@ -339,18 +285,7 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
     // over the same ambient layer and only picks how strongly it shows
     // through. Editors and readers take the quiet end of the scale so ink
     // stays crisp; the camera lens steps aside entirely.
-    val ambientWeight: AmbientWeight = when (val current = screenState) {
-        is AppScreen.Lens -> AmbientWeight.NONE
-        is AppScreen.Edit -> AmbientWeight.QUIET
-        is AppScreen.Main -> when (currentTab) {
-            MainNavTab.INICIO, MainNavTab.TIMELINE -> AmbientWeight.QUIET
-            MainNavTab.ACTIVIDAD, MainNavTab.NOTIFICACIONES -> AmbientWeight.FULL
-            MainNavTab.SETTINGS -> AmbientWeight.SUBTLE
-            else -> AmbientWeight.FULL
-        }
-        is AppScreen.Detail, is AppScreen.Assistant,
-        is AppScreen.VoiceSettings, is AppScreen.Routines, is AppScreen.News -> AmbientWeight.SUBTLE
-    }
+    val ambientWeight = ambientWeightFor(screenState, currentTab)
 
     NowBriefTheme(darkTheme = darkTheme, translucent = ambientWeight != AmbientWeight.NONE) {
         AmbientSystemBars(darkTheme = darkTheme)
