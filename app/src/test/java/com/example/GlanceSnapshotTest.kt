@@ -1,15 +1,17 @@
 package com.example
 
-import com.example.semantic.GlanceSnapshot
 import com.example.semantic.GlanceEvent
+import com.example.semantic.GlanceSnapshot
 import com.example.semantic.morningBriefLine
 import com.example.semantic.summaryLine
 import com.example.telemetry.RealWeatherData
 import com.example.wallpaper.SunCycle
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.util.Calendar
 import java.util.Locale
@@ -18,7 +20,20 @@ import java.util.TimeZone
 /** Shared sky/brief projection: deterministic weather labels, no invented data. */
 class GlanceSnapshotTest {
 
-    private fun at(hour: Int, minute: Int = 0): Long = Calendar.getInstance().apply {
+    private lateinit var previousTimeZone: TimeZone
+
+    @Before
+    fun useUtc() {
+        previousTimeZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
+
+    @After
+    fun restoreTimeZone() {
+        TimeZone.setDefault(previousTimeZone)
+    }
+
+    private fun at(hour: Int, minute: Int = 0): Long = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
         set(Calendar.YEAR, 2026)
         set(Calendar.MONTH, Calendar.MAY)
         set(Calendar.DAY_OF_MONTH, 14)
@@ -29,7 +44,7 @@ class GlanceSnapshotTest {
     }.timeInMillis
 
     @Test
-    fun `snapshot projects the same real weather as a brief line`() {
+    fun `snapshot projects real weather and next event into a shared brief line`() {
         val snapshot = GlanceSnapshot.create(
             weather = RealWeatherData(
                 temperature = 18,
@@ -54,15 +69,15 @@ class GlanceSnapshotTest {
     }
 
     @Test
-    fun `no weather remains honest and does not invent a brief line`() {
+    fun `missing weather does not invent a condition or temperature`() {
         val snapshot = GlanceSnapshot.create(
             weather = RealWeatherData(),
             nowMillis = at(12)
         )
         assertFalse(snapshot.hasRealWeather)
-        assertNull(snapshot.morningBriefLine())
         assertEquals("Clima sin configurar", snapshot.weatherLabel)
-        assertTrue(snapshot.summaryLine().isNotBlank()) // solar phase is still useful
+        assertEquals("Mediodía.", snapshot.morningBriefLine())
+        assertEquals("Mediodía", snapshot.summaryLine())
     }
 
     @Test
@@ -71,29 +86,30 @@ class GlanceSnapshotTest {
         val night = GlanceSnapshot.create(RealWeatherData(), nowMillis = at(23))
         assertEquals(SunCycle.Phase.MORNING, morning.solarPhase)
         assertEquals("Mañana", morning.solarLabel)
-        assertEquals("Mañana", morning.morningBriefLine())
+        assertEquals("Mañana.", morning.morningBriefLine())
         assertEquals(SunCycle.Phase.NIGHT, night.solarPhase)
         assertEquals("Noche", night.solarLabel)
     }
 
     @Test
-    fun `weather code may be absent when a real cached temperature exists`() {
+    fun `temperature can be used even if the weather code was not cached`() {
         val cachedTemp = GlanceSnapshot.create(
             weather = RealWeatherData(temperature = 17, locationName = "Quito"),
             nowMillis = at(10)
         )
         assertTrue(cachedTemp.hasRealWeather)
-        assertEquals("clima actual, 17 grados en Quito", cachedTemp.morningBriefLine())
+        assertEquals("Mañana. clima actual, 17 grados en Quito.", cachedTemp.morningBriefLine())
     }
 
     @Test
-    fun `weather text is only included when temperature is real`() {
+    fun `weather condition without a real temperature is not surfaced`() {
         val noTemp = GlanceSnapshot.create(
             weather = RealWeatherData(weatherCode = 61, conditionText = "Lluvia"),
             nowMillis = at(15)
         )
         assertFalse(noTemp.hasRealWeather)
-        assertNull(noTemp.morningBriefLine())
         assertEquals("Clima sin configurar", noTemp.weatherLabel)
+        assertTrue(noTemp.morningBriefLine()!!.startsWith("Tarde."))
+        assertFalse(noTemp.morningBriefLine()!!.contains("Lluvia"))
     }
 }
