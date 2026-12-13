@@ -13,7 +13,11 @@ import org.junit.Test
  */
 class AmbientRoutesTest {
 
-    private fun weight(screen: AppScreen, tab: MainNavTab = MainNavTab.INICIO) =
+    /**
+     * By default the tab being rendered is the one the destination names, which
+     * is what happens in the app once navigation has settled.
+     */
+    private fun weight(screen: AppScreen, tab: MainNavTab = (screen as? AppScreen.Main)?.tab ?: MainNavTab.INICIO) =
         ambientWeightFor(screen, tab)
 
     @Test
