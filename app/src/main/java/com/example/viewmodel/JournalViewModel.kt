@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -265,6 +266,28 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     // Weather Service (Real Live Weather from Open-Meteo & GPS)
     val weatherService = WeatherService(application)
     val realWeather: StateFlow<RealWeatherData> = weatherService.weatherState
+
+    /** One shared, honest projection of weather + solar context for UI surfaces. */
+    val glanceSnapshot: StateFlow<com.example.semantic.GlanceSnapshot> = realWeather
+        .map { weather ->
+            val coords = com.example.wallpaper.SunCycle.lastCoordinates(application)
+            com.example.semantic.GlanceSnapshot.create(
+                weather = weather,
+                nowMillis = System.currentTimeMillis(),
+                latitude = coords?.first,
+                longitude = coords?.second
+            )
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            com.example.semantic.GlanceSnapshot.create(
+                weather = realWeather.value,
+                nowMillis = System.currentTimeMillis(),
+                latitude = com.example.wallpaper.SunCycle.lastCoordinates(application)?.first,
+                longitude = com.example.wallpaper.SunCycle.lastCoordinates(application)?.second
+            )
+        )
 
     // Today (morning / afternoon / night) + week outlook, cached on disk.
     val weatherForecast: StateFlow<com.example.telemetry.ForecastData> = weatherService.forecastState

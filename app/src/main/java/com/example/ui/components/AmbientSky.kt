@@ -2,7 +2,6 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -23,6 +22,7 @@ import com.example.wallpaper.AmbientWeight
 import com.example.wallpaper.StaticNotionWorkspaceBackdrop
 import com.example.wallpaper.SunCycle
 import com.example.wallpaper.SunGradientBackground
+import com.example.semantic.GlanceSnapshot
 import kotlinx.coroutines.delay
 
 /**
@@ -39,11 +39,11 @@ import kotlinx.coroutines.delay
 fun AmbientSkyHost(
     weatherCode: Int?,
     weight: AmbientWeight,
+    snapshot: GlanceSnapshot? = null,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val isDark = isSystemInDarkTheme()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // Surface mode is a preference, not a per-frame value: read when the
@@ -60,7 +60,7 @@ fun AmbientSkyHost(
         }
     }
 
-    val resolvedCode = weatherCode ?: cachedCode.takeIf { it >= 0 }
+    val resolvedCode = snapshot?.weatherCode ?: weatherCode ?: cachedCode.takeIf { it >= 0 }
     val spec = AmbientSurfaceSpec.of(surfaceMode, weight)
     val alpha by animateFloatAsState(
         targetValue = spec.skyAlpha,

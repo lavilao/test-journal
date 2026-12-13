@@ -182,6 +182,7 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
     }
     val currentTab by viewModel.currentTab.collectAsState()
     val realWeather by viewModel.realWeather.collectAsState()
+    val glanceSnapshot by viewModel.glanceSnapshot.collectAsState()
     val darkTheme = isSystemInDarkTheme()
     val appContext = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -348,6 +349,7 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
 
         AmbientSkyHost(
             weatherCode = realWeather.weatherCode,
+            snapshot = glanceSnapshot,
             weight = ambientWeight
         ) {
         Scaffold(

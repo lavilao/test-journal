@@ -202,15 +202,20 @@ object BriefScheduler {
         val sb = StringBuilder()
         sb.append(greeting()).append('.')
 
-        // Weather
+        // Weather + local solar phase are composed by the same snapshot the
+        // app's ambient sky consumes. No independent re-interpretation of the
+        // cached weather code in the notification path.
         try {
             val weather = WeatherService(app).refreshWeather(force = false)
-            weather.temperature?.let { temp ->
-                sb.append(" ").append(weather.conditionText?.lowercase(Locale.getDefault())?.let { "$it, " } ?: "")
-                    .append(temp).append(" grados")
-                weather.locationName?.let { sb.append(" en ").append(it) }
-                sb.append(".")
-            }
+            val coords = com.example.wallpaper.SunCycle.lastCoordinates(app)
+            val snapshot = com.example.semantic.GlanceSnapshot.create(
+                weather = weather,
+                nowMillis = System.currentTimeMillis(),
+                latitude = coords?.first,
+                longitude = coords?.second
+            )
+            snapshot.morningBriefLine()?.let { line -> sb.append(" ").append(line).append(".") }
+            sb.append(" ").append(snapshot.solarLabel).append(".")
         } catch (_: Exception) {}
 
         // First event + spatial travel estimate
