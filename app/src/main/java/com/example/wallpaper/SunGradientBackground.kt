@@ -75,6 +75,8 @@ fun SunGradientBackground(
     overridePhase: Phase? = null,
     overrideWeather: AtmosphereWeather? = null,
     animateParticles: Boolean = true,
+    /** Shared time/weather projection from the app's GlanceSnapshot. */
+    snapshot: com.example.semantic.GlanceSnapshot? = null,
     /**
      * 0f..1f: how far the sky is allowed to fall towards the paper colour at
      * the bottom of the screen. Content that draws dark text straight on the
@@ -102,9 +104,9 @@ fun SunGradientBackground(
     val daylight = remember(now, coords) {
         SunCycle.daylightFor(now, coords?.first, coords?.second)
     }
-    val phase = overridePhase ?: SunCycle.phaseAt(now, daylight)
+    val phase = overridePhase ?: snapshot?.solarPhase ?: SunCycle.phaseAt(now, daylight)
     val weather = overrideWeather ?: SunCycle.weatherFromCode(
-        weatherCode ?: remember(now) { SunCycle.lastWeatherCode(context) }
+        snapshot?.weatherCode ?: weatherCode ?: remember(now) { SunCycle.lastWeatherCode(context) }
     )
 
     val sunProgress = when (overridePhase) {

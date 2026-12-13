@@ -9,7 +9,6 @@ import android.content.ComponentName
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.os.BatteryManager
@@ -21,6 +20,9 @@ import com.example.R
 import com.example.data.local.AppDatabase
 import com.example.data.model.LocalReminder
 import com.example.telemetry.DeviceLifeHubManager
+import com.example.telemetry.RealWeatherData
+import com.example.semantic.GlanceSnapshot
+import com.example.semantic.summaryLine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -108,9 +110,25 @@ class AtAGlanceWidgetProvider : AppWidgetProvider() {
             val dateFormat = SimpleDateFormat("EEEE, d 'de' MMMM", Locale.getDefault())
             val dateText = dateFormat.format(Date()).replaceFirstChar { it.uppercase() }
 
-            // --- Weather: same disk cache WeatherService persists ---
+            // --- Weather + solar phase: same projection as the app sky/brief ---
             val prefs = app.getSharedPreferences("weather_prefs", Context.MODE_PRIVATE)
-            val weatherText = readCachedWeatherText(prefs)
+            val cachedTemp = prefs.getInt("cache_temp", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }
+            val cachedCode = prefs.getInt("cache_code", -1).takeIf { it >= 0 }
+            val cachedWeather = RealWeatherData(
+                temperature = cachedTemp,
+                weatherCode = cachedCode,
+                conditionText = prefs.getString("cache_condition", null),
+                locationName = prefs.getString("cache_location", null),
+                lastUpdated = prefs.getLong("cache_timestamp", 0L).takeIf { it > 0L }
+            )
+            val coords = com.example.wallpaper.SunCycle.lastCoordinates(app)
+            val glance = GlanceSnapshot.create(
+                weather = cachedWeather,
+                nowMillis = System.currentTimeMillis(),
+                latitude = coords?.first,
+                longitude = coords?.second
+            )
+            val weatherText = if (glance.hasRealWeather) glance.summaryLine() else ""
 
             // --- Next FUTURE calendar event (past events never show) ---
             val nextEvent = queryNextCalendarEvent(app)
@@ -342,18 +360,6 @@ class AtAGlanceWidgetProvider : AppWidgetProvider() {
 
         private fun formatNumber(n: Int): String =
             String.format(Locale.getDefault(), "%,d", n)
-
-        /**
-         * Builds "17°" when a real cached reading exists, "" otherwise.
-         * A missing reading leaves the slot blank instead of inventing a
-         * temperature — the same honesty policy as the app UI.
-         */
-        private fun readCachedWeatherText(prefs: SharedPreferences): String {
-            val temp = prefs.getInt("cache_temp", Int.MIN_VALUE)
-            if (temp == Int.MIN_VALUE) return ""
-            val location = prefs.getString("city_name", null)
-            return if (location.isNullOrBlank()) "$temp°" else "$temp° · $location"
-        }
 
         /** Next FUTURE event (triple of begin, title, location). */
         private fun queryNextCalendarEvent(context: Context): Triple<Long, String, String?>? {

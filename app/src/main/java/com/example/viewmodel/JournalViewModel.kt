@@ -60,7 +60,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -268,17 +267,25 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     val realWeather: StateFlow<RealWeatherData> = weatherService.weatherState
 
     /** One shared, honest projection of weather + solar context for UI surfaces. */
-    val glanceSnapshot: StateFlow<com.example.semantic.GlanceSnapshot> = realWeather
-        .map { weather ->
+    val glanceSnapshot: StateFlow<com.example.semantic.GlanceSnapshot> =
+        combine(realWeather, SyncHub.calendarEvents) { weather, events ->
             val coords = com.example.wallpaper.SunCycle.lastCoordinates(application)
+            val now = System.currentTimeMillis()
+            val nextEvent = events.firstOrNull { it.endMillis > now }?.let { event ->
+                com.example.semantic.GlanceEvent(
+                    title = event.title,
+                    startMillis = event.startMillis,
+                    location = event.location
+                )
+            }
             com.example.semantic.GlanceSnapshot.create(
                 weather = weather,
-                nowMillis = System.currentTimeMillis(),
+                nowMillis = now,
                 latitude = coords?.first,
-                longitude = coords?.second
+                longitude = coords?.second,
+                nextEvent = nextEvent
             )
-        }
-        .stateIn(
+        }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
             com.example.semantic.GlanceSnapshot.create(

@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.semantic.GlanceSnapshot
+import com.example.semantic.GlanceEvent
 import com.example.semantic.morningBriefLine
 import com.example.semantic.summaryLine
 import com.example.telemetry.RealWeatherData
@@ -37,14 +38,19 @@ class GlanceSnapshotTest {
                 locationName = "Madrid"
             ),
             nowMillis = at(9),
+            nextEvent = GlanceEvent("Revisión semanal", at(11), "Oficina"),
             locale = Locale.forLanguageTag("es")
         )
 
         assertEquals(18, snapshot.temperatureCelsius)
         assertEquals("Madrid", snapshot.locationName)
         assertTrue(snapshot.hasRealWeather)
-        assertEquals("nublado, 18 grados en Madrid", snapshot.morningBriefLine())
+        assertEquals(
+            "Mañana. nublado, 18 grados en Madrid. Hoy: «Revisión semanal» a las 11:00 en Oficina.",
+            snapshot.morningBriefLine()
+        )
         assertEquals("Mañana · Nublado · 18°", snapshot.summaryLine())
+        assertEquals("Revisión semanal", snapshot.nextEvent?.title)
     }
 
     @Test
@@ -65,8 +71,19 @@ class GlanceSnapshotTest {
         val night = GlanceSnapshot.create(RealWeatherData(), nowMillis = at(23))
         assertEquals(SunCycle.Phase.MORNING, morning.solarPhase)
         assertEquals("Mañana", morning.solarLabel)
+        assertEquals("Mañana", morning.morningBriefLine())
         assertEquals(SunCycle.Phase.NIGHT, night.solarPhase)
         assertEquals("Noche", night.solarLabel)
+    }
+
+    @Test
+    fun `weather code may be absent when a real cached temperature exists`() {
+        val cachedTemp = GlanceSnapshot.create(
+            weather = RealWeatherData(temperature = 17, locationName = "Quito"),
+            nowMillis = at(10)
+        )
+        assertTrue(cachedTemp.hasRealWeather)
+        assertEquals("clima actual, 17 grados en Quito", cachedTemp.morningBriefLine())
     }
 
     @Test

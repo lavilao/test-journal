@@ -223,9 +223,12 @@ object BriefScheduler {
             val events = com.example.sync.SyncHub.refreshCalendar(app)
             val next = events.firstOrNull()
             if (next != null) {
-                sb.append(" Hoy: «").append(next.title).append("» a las ")
-                    .append(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(next.startMillis)))
-                    .append('.')
+                val eventLine = com.example.semantic.GlanceEvent(
+                    title = next.title,
+                    startMillis = next.startMillis,
+                    location = next.location
+                ).briefLine(System.currentTimeMillis(), Locale.getDefault())
+                sb.append(" ").append(eventLine)
                 try {
                     val located = com.example.location.SpatialContextEngine.nextLocatedEvent(app)
                     if (located != null && located.event.id == next.id) {

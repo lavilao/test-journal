@@ -13,6 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -23,6 +25,7 @@ import com.example.wallpaper.StaticNotionWorkspaceBackdrop
 import com.example.wallpaper.SunCycle
 import com.example.wallpaper.SunGradientBackground
 import com.example.semantic.GlanceSnapshot
+import com.example.semantic.summaryLine
 import kotlinx.coroutines.delay
 
 /**
@@ -68,7 +71,13 @@ fun AmbientSkyHost(
         label = "ambientSkyAlpha"
     )
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .semantics(mergeDescendants = false) {
+                contentDescription = snapshot?.summaryLine() ?: "Cielo ambiental"
+            }
+    ) {
         when (surfaceMode) {
             SunCycle.AppSurfaceMode.STATIC_NOTION -> StaticNotionWorkspaceBackdrop()
             SunCycle.AppSurfaceMode.CLASSIC_AURORA -> {
@@ -82,6 +91,7 @@ fun AmbientSkyHost(
                 Box(modifier = Modifier.fillMaxSize().alpha(alpha)) {
                     SunGradientBackground(
                         weatherCode = resolvedCode,
+                        snapshot = snapshot,
                         animateParticles = spec.animateParticles,
                         legibilityFloor = AmbientSurfaceSpec.legibilityFloorFor(weight)
                     )
