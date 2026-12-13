@@ -267,34 +267,28 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     val realWeather: StateFlow<RealWeatherData> = weatherService.weatherState
 
     /** One shared, honest projection of weather + solar context for UI surfaces. */
-    val glanceSnapshot: StateFlow<com.example.semantic.GlanceSnapshot> =
-        combine(realWeather, SyncHub.calendarEvents) { weather, events ->
-            val coords = com.example.wallpaper.SunCycle.lastCoordinates(application)
-            val now = System.currentTimeMillis()
-            val nextEvent = events.firstOrNull { it.endMillis > now }?.let { event ->
-                com.example.semantic.GlanceEvent(
-                    title = event.title,
-                    startMillis = event.startMillis,
-                    location = event.location
-                )
-            }
-            com.example.semantic.GlanceSnapshot.create(
-                weather = weather,
-                nowMillis = now,
-                latitude = coords?.first,
-                longitude = coords?.second,
-                nextEvent = nextEvent
-            )
-        }.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5_000),
-            com.example.semantic.GlanceSnapshot.create(
-                weather = realWeather.value,
-                nowMillis = System.currentTimeMillis(),
-                latitude = com.example.wallpaper.SunCycle.lastCoordinates(application)?.first,
-                longitude = com.example.wallpaper.SunCycle.lastCoordinates(application)?.second
-            )
+    private val _glanceSnapshot = MutableStateFlow(
+        createGlanceSnapshot(realWeather.value, events = emptyList())
+    )
+    val glanceSnapshot: StateFlow<com.example.semantic.GlanceSnapshot> = _glanceSnapshot.asStateFlow()
+
+    private fun createGlanceSnapshot(
+        weather: RealWeatherData,
+        events: List<DeviceCalendarEvent> = SyncHub.calendarEvents.value
+    ): com.example.semantic.GlanceSnapshot {
+        val coords = com.example.wallpaper.SunCycle.lastCoordinates(application)
+        val now = System.currentTimeMillis()
+        val nextEvent = events.firstOrNull { it.endMillis > now }?.let { event ->
+            com.example.semantic.GlanceEvent(event.title, event.startMillis, event.location)
+        }
+        return com.example.semantic.GlanceSnapshot.create(
+            weather = weather,
+            nowMillis = now,
+            latitude = coords?.first,
+            longitude = coords?.second,
+            nextEvent = nextEvent
         )
+    }
 
     // Today (morning / afternoon / night) + week outlook, cached on disk.
     val weatherForecast: StateFlow<com.example.telemetry.ForecastData> = weatherService.forecastState
@@ -672,6 +666,12 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         viewModelScope.launch {
+            combine(realWeather, SyncHub.calendarEvents) { weather, events -> weather to events }
+                .collect { (weather, events) ->
+                    _glanceSnapshot.value = createGlanceSnapshot(weather, events)
+                }
+        }
+        viewModelScope.launch {
             repository.seedInitialDataIfEmpty()
             refreshGraph()
             refreshOnThisDay()
@@ -703,6 +703,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
                 delay(60_000L)
                 SyncHub.refreshFilter()
                 SyncHub.refreshCalendar(getApplication<Application>())
+                _glanceSnapshot.value = createGlanceSnapshot(realWeather.value)
             }
         }
     }

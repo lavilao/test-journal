@@ -128,7 +128,7 @@ class AtAGlanceWidgetProvider : AppWidgetProvider() {
                 latitude = coords?.first,
                 longitude = coords?.second
             )
-            val weatherText = if (glance.hasRealWeather) glance.summaryLine() else ""
+            val weatherText = glance.summaryLine()
 
             // --- Next FUTURE calendar event (past events never show) ---
             val nextEvent = queryNextCalendarEvent(app)

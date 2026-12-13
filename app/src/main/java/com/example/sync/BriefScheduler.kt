@@ -17,7 +17,6 @@ import com.example.habit.HabitMiners
 import com.example.health.HealthConnectManager
 import com.example.repository.JournalRepository
 import com.example.telemetry.WeatherService
-import com.example.semantic.morningBriefLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -196,43 +195,33 @@ object BriefScheduler {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val todayKey = dayKey(System.currentTimeMillis())
         if (prefs.getString(KEY_LAST_MORNING_DAY, null) == todayKey) return@withContext
-        prefs.edit().putString(KEY_LAST_MORNING_DAY, todayKey).apply()
 
         val digest = try { HabitMiners.buildDigest(app) } catch (_: Exception) { null }
 
         val sb = StringBuilder()
         sb.append(greeting()).append('.')
 
-        // Weather + local solar phase are composed by the same snapshot the
-        // app's ambient sky consumes. No independent re-interpretation of the
-        // cached weather code in the notification path.
+        // One GlanceSnapshot supplies the phase, weather and next event to
+        // the same phrase used by the app and widget.
         try {
             val weather = WeatherService(app).refreshWeather(force = false)
+            val events = com.example.sync.SyncHub.refreshCalendar(app)
+            val next = events.firstOrNull()
             val coords = com.example.wallpaper.SunCycle.lastCoordinates(app)
             val snapshot = com.example.semantic.GlanceSnapshot.create(
                 weather = weather,
                 nowMillis = System.currentTimeMillis(),
                 latitude = coords?.first,
                 longitude = coords?.second,
-                nextEvent = null
+                nextEvent = next?.let {
+                    com.example.semantic.GlanceEvent(it.title, it.startMillis, it.location)
+                }
             )
             snapshot.morningBriefLine()?.let { line -> sb.append(" ").append(line) }
-        } catch (_: Exception) {}
-
-        // First event + spatial travel estimate
-        try {
-            val events = com.example.sync.SyncHub.refreshCalendar(app)
-            val next = events.firstOrNull()
-            if (next != null) {
-                val eventLine = com.example.semantic.GlanceEvent(
-                    title = next.title,
-                    startMillis = next.startMillis,
-                    location = next.location
-                ).briefLine(System.currentTimeMillis(), Locale.getDefault())
-                sb.append(" ").append(eventLine)
+            next?.let { event ->
                 try {
                     val located = com.example.location.SpatialContextEngine.nextLocatedEvent(app)
-                    if (located != null && located.event.id == next.id) {
+                    if (located != null && located.event.id == event.id) {
                         sb.append(" Estás a ~").append(located.travelMinutes)
                             .append(" min ").append(located.travelMode)
                             .append(" de ").append(located.place.substringBefore(',').trim())
@@ -277,6 +266,9 @@ object BriefScheduler {
             app, MORNING_NOTIF_ID, CHANNEL_MORNING, "Brief matutino",
             "Tu resumen para empezar el día", sb.toString().trim()
         )
+        // Mark sent after assembling and posting: a failure before this point
+        // stays retryable on the next scheduled attempt.
+        prefs.edit().putString(KEY_LAST_MORNING_DAY, todayKey).apply()
     }
 
     // ------------------------------------------------------------------
