@@ -42,11 +42,13 @@ jobs:
             chmod +x ./gradlew
           fi
 
+      # Dependency downloads are retried on transient Maven failures only, so
+      # a red build always reflects the code rather than the network.
       - name: Run JVM unit tests
-        run: ./gradlew :app:testReleaseUnitTest --stacktrace
+        run: .github/scripts/gradle-with-retry.sh :app:testReleaseUnitTest --stacktrace
 
       - name: Build release APK
-        run: ./gradlew :app:assembleRelease --stacktrace
+        run: .github/scripts/gradle-with-retry.sh :app:assembleRelease --stacktrace
 
       - name: Upload APK for device testing
         uses: actions/upload-artifact@v4
