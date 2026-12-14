@@ -45,9 +45,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RssFeed
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Smartphone
-import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
@@ -336,9 +334,7 @@ fun TimelineScreen(
                 item {
                     HomeHeaderActions(
                         onOpenNews = onOpenNews,
-                        onOpenRoutines = onOpenRoutines,
-                        onOpenAssistant = onOpenAssistant,
-                        onOpenSettings = onOpenSettings
+                        onOpenRoutines = onOpenRoutines
                     )
                 }
 
@@ -1193,15 +1189,11 @@ private fun GlanceMetricTile(
 @Composable
 private fun HomeHeaderActions(
     onOpenNews: () -> Unit,
-    onOpenRoutines: () -> Unit,
-    onOpenAssistant: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenRoutines: () -> Unit
 ) {
     val actions: Map<String, Pair<androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>> = mapOf(
         DeskShortcuts.NEWS to (Icons.Default.RssFeed to onOpenNews),
-        DeskShortcuts.ROUTINES to (Icons.Default.AutoAwesome to onOpenRoutines),
-        DeskShortcuts.ASSISTANT to (Icons.Default.SmartToy to onOpenAssistant),
-        DeskShortcuts.SETTINGS to (Icons.Default.Settings to onOpenSettings)
+        DeskShortcuts.ROUTINES to (Icons.Default.AutoAwesome to onOpenRoutines)
     )
     Row(
         modifier = Modifier

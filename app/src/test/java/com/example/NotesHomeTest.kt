@@ -14,18 +14,20 @@ import org.junit.Test
 class NotesHomeTest {
 
     @Test
-    fun `the notes home keeps the removed home's destinations one tap away`() {
+    fun `header shortcuts only cover destinations without a permanent control`() {
         val ids = DeskShortcuts.homeHeader.map { it.id }.toSet()
 
         assertTrue("RSS news must stay reachable", DeskShortcuts.NEWS in ids)
         assertTrue("routines must stay reachable", DeskShortcuts.ROUTINES in ids)
-        assertTrue("the assistant must stay reachable", DeskShortcuts.ASSISTANT in ids)
-        assertTrue("settings must stay reachable", DeskShortcuts.SETTINGS in ids)
+        // A chip for these duplicated an always-visible control: the search
+        // bar microphone and the top bar settings avatar.
+        assertTrue("the assistant chip duplicated the search microphone", DeskShortcuts.ASSISTANT !in ids)
+        assertTrue("the settings chip duplicated the settings avatar", DeskShortcuts.SETTINGS !in ids)
     }
 
     @Test
     fun `header shortcuts are real shortcuts, never blanks`() {
-        assertEquals(4, DeskShortcuts.homeHeader.size)
+        assertEquals(2, DeskShortcuts.homeHeader.size)
         DeskShortcuts.homeHeader.forEach { shortcut ->
             assertEquals(shortcut, DeskShortcuts.byId(shortcut.id))
             assertTrue(shortcut.label.isNotBlank())

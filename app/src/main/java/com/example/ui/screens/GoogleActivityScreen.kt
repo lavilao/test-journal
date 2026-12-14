@@ -375,11 +375,6 @@ fun GoogleActivityScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        if (!hasUsageAccess) {
-                            TextButton(onClick = { viewModel.deviceSearchManager.openUsageAccessSettings() }) {
-                                Text("Activar", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
                     }
                 }
             }

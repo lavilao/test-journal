@@ -909,18 +909,6 @@ fun EntryDetailScreen(
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    TextButton(
-                        onClick = {
-                            if (onCreateSubPage != null) onCreateSubPage(entry.id)
-                            else showCreateSubPageDialog = true
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        modifier = Modifier.height(30.dp).testTag("detail_add_subpage_btn")
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Nueva sub-página", style = MaterialTheme.typography.labelSmall)
-                    }
                 }
                 if (childPages.isEmpty()) {
                     Text(
@@ -994,12 +982,6 @@ fun EntryDetailScreen(
                             text = "Secciones (${pages.size})",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                         )
-                        TextButton(
-                            onClick = { showAddSectionDialog = true },
-                            modifier = Modifier.height(30.dp).testTag("detail_add_section_btn")
-                        ) {
-                            Text("+ Añadir", style = MaterialTheme.typography.labelSmall)
-                        }
                     }
                     fun openSectionEditor(page: JournalPage) {
                         editingSectionId = page.id
@@ -1075,14 +1057,6 @@ fun EntryDetailScreen(
                         }
                         if (!isRecording) {
                             Row {
-                                TextButton(
-                                    onClick = {
-                                        val hasPerm = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                                        if (hasPerm) viewModel.startVoiceRecordingWithDictation()
-                                        else audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                    },
-                                    modifier = Modifier.testTag("detail_record_note_btn")
-                                ) { Text("Grabar", fontSize = 12.sp) }
                                 TextButton(
                                     onClick = { showDictateNoteDialog = true },
                                     modifier = Modifier.testTag("detail_dictate_note_btn")
