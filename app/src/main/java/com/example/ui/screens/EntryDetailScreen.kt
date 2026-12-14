@@ -440,12 +440,6 @@ fun EntryDetailScreen(
                         )
                     }
                     IconButton(
-                        onClick = { showTranslateSheet = true },
-                        modifier = Modifier.testTag("detail_translate_button")
-                    ) {
-                        Icon(Icons.Default.Translate, contentDescription = "Traducir", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
-                    }
-                    IconButton(
                         onClick = {
                             viewModel.createAudioFromNote(
                                 entryId = entry.id,
@@ -654,7 +648,7 @@ fun EntryDetailScreen(
                         icon = Icons.Default.Translate,
                         label = "Traducir",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("prominent_translate_button"),
+                        modifier = Modifier.testTag("detail_translate_button"),
                         onClick = { showTranslateSheet = true }
                     )
                     if (!isRecording) {

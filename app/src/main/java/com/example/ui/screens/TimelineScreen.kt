@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -78,6 +80,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,6 +100,7 @@ import com.example.ui.components.GoogleDiscoverCard
 import com.example.ui.components.GoogleMemoryCard
 import com.example.ui.components.GoogleSearchHubHeader
 import com.example.ui.components.RssOfflineReaderModal
+import com.example.ui.components.StorypadNewNoteFab
 import com.example.ui.components.StorypadNoteType
 import com.example.ui.components.VoiceTranscriptionModal
 import com.example.ui.theme.ForestPrimary
@@ -150,6 +160,16 @@ fun TimelineScreen(
     // then delete them all at once.
     var selectionMode by remember { mutableStateOf(false) }
     var selectedMemoryIds by remember { mutableStateOf(setOf<Long>()) }
+
+    // One state for the feed so the capture button can step aside while the
+    // user reads instead of covering a headline mid-list.
+    val feedListState = rememberLazyListState()
+    val showCaptureButton by remember {
+        derivedStateOf {
+            feedListState.firstVisibleItemIndex == 0 &&
+                feedListState.firstVisibleItemScrollOffset < 180
+        }
+    }
 
     fun exitSelection() {
         selectionMode = false
@@ -274,21 +294,19 @@ fun TimelineScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 96.dp),
+                state = feedListState,
+                // The sky still reaches the physical top edge, but no row can
+                // hide under the status bar or get clipped by it.
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding(),
+                contentPadding = PaddingValues(bottom = 132.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
                     GoogleSearchHubHeader(
                         searchQuery = homeSearchQuery,
                         onSearchQueryChange = { homeSearchQuery = it },
-                        onCreateNote = { type ->
-                            when (type) {
-                                StorypadNoteType.TEXT, StorypadNoteType.TEMPLATE, StorypadNoteType.QUICK -> onNavigateToNewEntry()
-                                StorypadNoteType.AUDIO -> showQuickDictateModal = true
-                                StorypadNoteType.IMAGE -> showPhotoChoiceDialog = true
-                            }
-                        },
                         nextReminder = nextReminder,
                         weather = realWeather,
                         solarLabel = glanceSnapshot.solarLabel,
@@ -990,6 +1008,27 @@ fun TimelineScreen(
             }
         }
 
+        // Capture stays at thumb height and fades out once the user scrolls
+        // into the feed, so it never sits on top of a headline.
+        AnimatedVisibility(
+            visible = showCaptureButton,
+            enter = fadeIn() + scaleIn(initialScale = 0.85f),
+            exit = fadeOut() + scaleOut(targetScale = 0.85f),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 20.dp, bottom = 92.dp)
+        ) {
+            StorypadNewNoteFab(
+                onTriggerType = { type ->
+                    when (type) {
+                        StorypadNoteType.TEXT, StorypadNoteType.TEMPLATE, StorypadNoteType.QUICK -> onNavigateToNewEntry()
+                        StorypadNoteType.AUDIO -> showQuickDictateModal = true
+                        StorypadNoteType.IMAGE -> showPhotoChoiceDialog = true
+                    }
+                }
+            )
+        }
     }
 
     // Photo / Lens Choice Dialog

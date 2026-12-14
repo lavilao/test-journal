@@ -47,7 +47,6 @@ val GoogleGreen = Color(0xFF34A853)
 fun GoogleSearchHubHeader(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
-    onCreateNote: (StorypadNoteType) -> Unit = {},
     nextReminder: LocalReminder?,
     weather: RealWeatherData = RealWeatherData(),
     solarLabel: String = "",
@@ -66,7 +65,7 @@ fun GoogleSearchHubHeader(
             .fillMaxWidth()
             .testTag("google_search_hub_header")
     ) {
-        // Top Bar: fixed quick capture and Settings actions stay clear of feed content
+        // Top Bar: minimal header with a single Settings avatar on the right
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -74,11 +73,6 @@ fun GoogleSearchHubHeader(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            StorypadNewNoteFab(
-                onTriggerType = onCreateNote,
-                compact = true
-            )
-            Spacer(modifier = Modifier.width(10.dp))
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer,
