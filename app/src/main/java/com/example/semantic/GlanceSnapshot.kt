@@ -94,8 +94,14 @@ data class GlanceEvent(
         val time = SimpleDateFormat("HH:mm", locale).format(date)
         val today = SimpleDateFormat("yyyyMMdd", locale).format(Date(nowMillis)) ==
             SimpleDateFormat("yyyyMMdd", locale).format(date)
+        val minutesUntil = ((startMillis - nowMillis) / 60_000L).coerceAtLeast(0L)
+        val whenText = when {
+            minutesUntil < 60L -> "En $minutesUntil min"
+            today -> "Hoy"
+            else -> "Próximo"
+        }
         return buildString {
-            append(if (today) "Hoy" else "Próximo")
+            append(whenText)
             append(": «").append(title).append("» a las ").append(time)
             location?.takeIf { it.isNotBlank() }?.let { append(" en ").append(it) }
             append('.')

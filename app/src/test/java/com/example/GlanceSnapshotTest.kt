@@ -70,6 +70,18 @@ class GlanceSnapshotTest {
     }
 
     @Test
+    fun `event within the next hour is phrased as imminent`() {
+        val now = at(9)
+        val snapshot = GlanceSnapshot.create(
+            weather = RealWeatherData(),
+            nowMillis = now,
+            nextEvent = GlanceEvent("Llamada", at(9, 20)),
+            locale = Locale.forLanguageTag("es")
+        )
+        assertTrue(snapshot.briefLine!!.contains("En 20 min: «Llamada»"))
+    }
+
+    @Test
     fun `missing weather does not invent a condition or temperature`() {
         val snapshot = GlanceSnapshot.create(
             weather = RealWeatherData(),
