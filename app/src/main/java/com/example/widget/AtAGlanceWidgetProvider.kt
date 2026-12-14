@@ -22,7 +22,7 @@ import com.example.data.model.LocalReminder
 import com.example.telemetry.DeviceLifeHubManager
 import com.example.telemetry.RealWeatherData
 import com.example.semantic.GlanceSnapshot
-import com.example.semantic.widgetHeaderLine
+import com.example.semantic.widgetWeatherText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -91,6 +91,7 @@ class AtAGlanceWidgetProvider : AppWidgetProvider() {
         private data class WidgetData(
             val dateText: String,
             val weatherText: String,
+            val solarText: String,
             val eventTitle: String,
             val eventSub: String,
             val stepsTitle: String,
@@ -128,7 +129,8 @@ class AtAGlanceWidgetProvider : AppWidgetProvider() {
                 latitude = coords?.first,
                 longitude = coords?.second
             )
-            val weatherText = glance.widgetHeaderLine(showWeather = WidgetConfig.weatherHeaderEnabled(app))
+            val weatherText = glance.widgetWeatherText(showWeather = WidgetConfig.weatherHeaderEnabled(app))
+            val solarText = glance.solarLabel
 
             // --- Next FUTURE calendar event (past events never show) ---
             val nextEvent = queryNextCalendarEvent(app)
@@ -221,7 +223,7 @@ class AtAGlanceWidgetProvider : AppWidgetProvider() {
             }
 
             WidgetData(
-                dateText, weatherText,
+                dateText, weatherText, solarText,
                 eventTitle, eventSub,
                 stepsTitle, stepsSub,
                 taskTitle, taskSub,
@@ -262,7 +264,7 @@ class AtAGlanceWidgetProvider : AppWidgetProvider() {
                     val page = currentPage(app, appWidgetId).coerceIn(0, pages.size - 1)
 
                     val views = RemoteViews(app.packageName, R.layout.widget_at_a_glance)
-                    views.setTextViewText(R.id.widget_date, data.dateText)
+                    views.setTextViewText(R.id.widget_date, "${data.dateText} · ${data.solarText}")
                     views.setTextViewText(
                         R.id.widget_weather,
                         data.weatherText

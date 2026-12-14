@@ -4,7 +4,7 @@ import com.example.semantic.GlanceEvent
 import com.example.semantic.GlanceSnapshot
 import com.example.semantic.morningBriefLine
 import com.example.semantic.summaryLine
-import com.example.semantic.widgetHeaderLine
+import com.example.semantic.widgetWeatherText
 import com.example.telemetry.RealWeatherData
 import com.example.wallpaper.SunCycle
 import org.junit.After
@@ -115,14 +115,15 @@ class GlanceSnapshotTest {
     }
 
     @Test
-    fun `widget weather toggle hides weather but keeps solar phase`() {
+    fun `widget weather toggle hides weather but phase remains separate context`() {
         val snapshot = GlanceSnapshot.create(
             weather = RealWeatherData(temperature = 18, weatherCode = 0, conditionText = "Despejado"),
             nowMillis = at(9),
             locale = Locale.forLanguageTag("es")
         )
-        assertEquals("Mañana · Despejado · 18°", snapshot.widgetHeaderLine(showWeather = true))
-        assertEquals("Mañana", snapshot.widgetHeaderLine(showWeather = false))
+        assertEquals("Despejado · 18°", snapshot.widgetWeatherText(showWeather = true))
+        assertEquals("", snapshot.widgetWeatherText(showWeather = false))
+        assertEquals("Mañana", snapshot.solarLabel)
     }
 
     @Test

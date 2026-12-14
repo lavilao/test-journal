@@ -118,6 +118,6 @@ fun GlanceSnapshot.summaryLine(): String = when {
     else -> solarLabel
 }
 
-/** The widget honors the weather toggle without hiding useful solar context. */
-fun GlanceSnapshot.widgetHeaderLine(showWeather: Boolean): String =
-    if (showWeather) summaryLine() else solarLabel
+/** Weather text follows its existing toggle; phase remains ambient context. */
+fun GlanceSnapshot.widgetWeatherText(showWeather: Boolean): String =
+    if (showWeather && hasRealWeather) weatherLabel else ""
