@@ -72,11 +72,15 @@ haya una descarga nueva.
 Las superficies comparten proyecciones, no lógica duplicada:
 
 - **Fondo** consume código de clima + fase solar del snapshot para el cielo.
+- **Header de Inicio** muestra la fase junto a la fecha y mantiene el clima
+  como acción interactiva existente.
 - **Brief matutino** usa `briefLine`: fase, clima sólo cuando hay temperatura
   real, y el evento futuro si existe; luego añade el cálculo de viaje espacial
-  existente como insight independiente.
+  existente como insight independiente. Si falla una fuente, las otras siguen
+  apareciendo.
 - **Widget At a Glance** muestra fase incluso sin clima, y fase + condición +
-  temperatura cuando hay lectura real. No inventa una temperatura.
+  temperatura cuando hay lectura real. El ajuste del usuario puede ocultar el
+  clima, pero no el dato solar. No inventa una temperatura.
 
 El snapshot no contiene aún pasos, tendencias, noticias, salud ni tareas. Esos
 sistemas tienen fuentes, permisos y frescuras distintas; agregarlos debe ser un

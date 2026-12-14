@@ -201,35 +201,42 @@ object BriefScheduler {
         val sb = StringBuilder()
         sb.append(greeting()).append('.')
 
-        // One GlanceSnapshot supplies the phase, weather and next event to
-        // the same phrase used by the app and widget.
-        try {
-            val weather = WeatherService(app).refreshWeather(force = false)
-            val events = com.example.sync.SyncHub.refreshCalendar(app)
-            val next = events.firstOrNull()
-            val coords = com.example.wallpaper.SunCycle.lastCoordinates(app)
-            val snapshot = com.example.semantic.GlanceSnapshot.create(
-                weather = weather,
-                nowMillis = System.currentTimeMillis(),
-                latitude = coords?.first,
-                longitude = coords?.second,
-                nextEvent = next?.let {
-                    com.example.semantic.GlanceEvent(it.title, it.startMillis, it.location)
-                }
-            )
-            snapshot.briefLine.let { line -> sb.append(" ").append(line) }
-            next?.let { event ->
-                try {
-                    val located = com.example.location.SpatialContextEngine.nextLocatedEvent(app)
-                    if (located != null && located.event.id == event.id) {
-                        sb.append(" Estás a ~").append(located.travelMinutes)
-                            .append(" min ").append(located.travelMode)
-                            .append(" de ").append(located.place.substringBefore(',').trim())
-                            .append(" — sal a tiempo.")
-                    }
-                } catch (_: Exception) {}
+        // Gather each source independently: a weather failure must not hide
+        // a calendar event (or vice versa). The pure snapshot composes only
+        // the facts that were actually available.
+        val glanceNow = System.currentTimeMillis()
+        val weather = try {
+            WeatherService(app).refreshWeather(force = false)
+        } catch (_: Exception) {
+            com.example.telemetry.RealWeatherData()
+        }
+        val nextEvent = try {
+            com.example.sync.SyncHub.refreshCalendar(app).firstOrNull()?.let {
+                com.example.semantic.GlanceEvent(it.title, it.startMillis, it.location)
             }
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+            null
+        }
+        val coords = com.example.wallpaper.SunCycle.lastCoordinates(app)
+        val snapshot = com.example.semantic.GlanceSnapshot.create(
+            weather = weather,
+            nowMillis = glanceNow,
+            latitude = coords?.first,
+            longitude = coords?.second,
+            nextEvent = nextEvent
+        )
+        snapshot.briefLine?.let { line -> sb.append(" ").append(line) }
+        nextEvent?.let { event ->
+            try {
+                val located = com.example.location.SpatialContextEngine.nextLocatedEvent(app)
+                if (located != null && located.event.title == event.title && located.event.startMillis == event.startMillis) {
+                    sb.append(" Estás a ~").append(located.travelMinutes)
+                        .append(" min ").append(located.travelMode)
+                        .append(" de ").append(located.place.substringBefore(',').trim())
+                        .append(" — sal a tiempo.")
+                }
+            } catch (_: Exception) {}
+        }
 
         // Sleep (Health Connect first, miner estimate as fallback)
         try {
