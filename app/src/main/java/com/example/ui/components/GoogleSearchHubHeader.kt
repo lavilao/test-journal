@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.DeviceCalendarEvent
 import com.example.data.model.LocalReminder
-import com.example.telemetry.LifeHubTelemetry
 import com.example.telemetry.RealWeatherData
 
 val GoogleBlue = Color(0xFF4285F4)
@@ -48,7 +47,7 @@ val GoogleGreen = Color(0xFF34A853)
 fun GoogleSearchHubHeader(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
-    telemetry: LifeHubTelemetry,
+    onCreateNote: (StorypadNoteType) -> Unit = {},
     nextReminder: LocalReminder?,
     weather: RealWeatherData = RealWeatherData(),
     solarLabel: String = "",
@@ -59,7 +58,6 @@ fun GoogleSearchHubHeader(
     onChooseCityClick: () -> Unit = {},
     onReminderClick: () -> Unit = {},
     onCalendarClick: () -> Unit = {},
-    onActivateSteps: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -68,7 +66,7 @@ fun GoogleSearchHubHeader(
             .fillMaxWidth()
             .testTag("google_search_hub_header")
     ) {
-        // Top Bar: Clean, minimal header with a single Settings avatar on the right
+        // Top Bar: fixed quick capture and Settings actions stay clear of feed content
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -76,6 +74,11 @@ fun GoogleSearchHubHeader(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            StorypadNewNoteFab(
+                onTriggerType = onCreateNote,
+                compact = true
+            )
+            Spacer(modifier = Modifier.width(10.dp))
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer,
@@ -102,12 +105,10 @@ fun GoogleSearchHubHeader(
             solarLabel = solarLabel,
             nextReminder = nextReminder,
             calendarEvent = calendarEvent,
-            telemetry = telemetry,
             onWeatherClick = onWeatherClick,
             onChooseCityClick = onChooseCityClick,
             onReminderClick = onReminderClick,
             onCalendarClick = onCalendarClick,
-            onActivateSteps = onActivateSteps,
             modifier = Modifier.padding(bottom = 6.dp)
         )
 

@@ -71,7 +71,8 @@ enum class StorypadNoteType(
 @Composable
 fun StorypadNewNoteFab(
     onTriggerType: (StorypadNoteType) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("storypad_note_prefs", Context.MODE_PRIVATE) }
@@ -99,7 +100,7 @@ fun StorypadNewNoteFab(
             color = currentType.color,
             shadowElevation = 6.dp,
             modifier = Modifier
-                .size(58.dp)
+                .size(if (compact) 42.dp else 58.dp)
                 .clip(CircleShape)
                 .combinedClickable(
                     onClick = {
@@ -109,14 +110,14 @@ fun StorypadNewNoteFab(
                         showMenuSheet = true
                     }
                 )
-                .testTag("storypad_fab")
+                .testTag(if (compact) "storypad_header_action" else "storypad_fab")
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = currentType.icon,
-                    contentDescription = "New ${currentType.title} (Hold to change)",
+                    contentDescription = "Nueva nota ${currentType.title}. Mantén pulsado para cambiar el tipo",
                     tint = Color.White,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(if (compact) 20.dp else 28.dp)
                 )
             }
         }

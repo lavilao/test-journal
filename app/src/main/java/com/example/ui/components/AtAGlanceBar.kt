@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.WbCloudy
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Icon
@@ -49,7 +48,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.data.DeviceCalendarEvent
 import com.example.data.model.LocalReminder
-import com.example.telemetry.LifeHubTelemetry
 import com.example.telemetry.RealWeatherData
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -70,12 +68,10 @@ fun AtAGlanceBar(
     solarLabel: String = "",
     nextReminder: LocalReminder? = null,
     calendarEvent: DeviceCalendarEvent? = null,
-    telemetry: LifeHubTelemetry? = null,
     onWeatherClick: () -> Unit = {},
     onChooseCityClick: () -> Unit = {},
     onReminderClick: () -> Unit = {},
     onCalendarClick: () -> Unit = {},
-    onActivateSteps: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val dateFormat = remember { SimpleDateFormat("EEEE, d 'de' MMMM", Locale.getDefault()) }
@@ -91,8 +87,8 @@ fun AtAGlanceBar(
 
     // ------------------------------------------------------------------
     // Rotating contextual chips — everything REAL, in the spirit of the
-    // Pixel At a Glance but sourced from THIS device only (calendar,
-    // tasks, next alarm, low battery, steps) — no web data involved.
+    // Pixel At a Glance but sourced from THIS device only (calendar event,
+    // reminders, alarm, low battery) — steps stay in the vitals card below.
     // ------------------------------------------------------------------
     val context = LocalContext.current
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
@@ -133,7 +129,7 @@ fun AtAGlanceBar(
         }
     }
 
-    val chips = remember(calendarEvent, nextReminder, nextAlarmText, lowBatteryText, telemetry?.todaySteps, telemetry?.hasActivityRecognitionPermission, predictedAppLabel) {
+    val chips = remember(calendarEvent, nextReminder, nextAlarmText, lowBatteryText, predictedAppLabel) {
         buildList {
             calendarEvent?.let { ev ->
                 add(
@@ -153,13 +149,6 @@ fun AtAGlanceBar(
             }
             lowBatteryText?.let {
                 add(GlanceChip(Icons.Default.BatteryAlert, GoogleRed, it, null))
-            }
-            telemetry?.let { t ->
-                if (t.hasActivityRecognitionPermission) {
-                    add(GlanceChip(Icons.Default.DirectionsWalk, GoogleGreen, "${t.todaySteps} pasos hoy", null))
-                } else {
-                    add(GlanceChip(Icons.Default.DirectionsWalk, GoogleGreen.copy(alpha = 0.6f), "Toca para activar el contador de pasos", onActivateSteps))
-                }
             }
             predictedAppLabel?.let {
                 add(GlanceChip(Icons.Default.AutoAwesome, GoogleBlue, "Sueles abrir $it a esta hora", null))
@@ -200,17 +189,21 @@ fun AtAGlanceBar(
         // Line 1: Date & Real Live Weather
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = listOf(formattedDate, solarLabel.takeIf { it.isNotBlank() }).filterNotNull().joinToString(" · "),
-                style = MaterialTheme.typography.titleLarge.copy(
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 19.sp,
+                    fontSize = 16.sp,
                     letterSpacing = (-0.2).sp
                 ),
-                color = MaterialTheme.colorScheme.onBackground
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
 
             Row(
@@ -229,11 +222,13 @@ fun AtAGlanceBar(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "${weather.temperature}°C",
-                        style = MaterialTheme.typography.titleMedium.copy(
+                        style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
+                            fontSize = 15.sp
                         ),
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 } else {
                     Icon(
@@ -245,11 +240,13 @@ fun AtAGlanceBar(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Elegir ciudad",
-                        style = MaterialTheme.typography.titleMedium.copy(
+                        style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Medium,
-                            fontSize = 15.sp
+                            fontSize = 13.sp
                         ),
-                        color = GoogleBlue
+                        color = GoogleBlue,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -283,7 +280,7 @@ fun AtAGlanceBar(
                         text = chip.text,
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

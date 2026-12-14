@@ -1,14 +1,15 @@
 name: Branch validation and APK
 
 on:
-  # Every push to a long-lived branch, plus any PR. Work-in-progress branches
-  # build on demand (Actions → Run workflow) instead of burning CI per commit.
+  # Validate app work branches on every push so a pushed build is never stale.
+  # PRs into the stable branches are also validated below.
   push:
     branches:
       - main
       - master
       - 'fix/**'
       - 'redesign/**'
+      - 'feat/**'
   pull_request:
     branches:
       - main

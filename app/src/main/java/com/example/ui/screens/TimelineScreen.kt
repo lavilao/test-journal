@@ -91,7 +91,6 @@ import com.example.ui.components.GoogleDiscoverCard
 import com.example.ui.components.GoogleMemoryCard
 import com.example.ui.components.GoogleSearchHubHeader
 import com.example.ui.components.RssOfflineReaderModal
-import com.example.ui.components.StorypadNewNoteFab
 import com.example.ui.components.StorypadNoteType
 import com.example.ui.components.VoiceTranscriptionModal
 import com.example.ui.theme.ForestPrimary
@@ -283,7 +282,13 @@ fun TimelineScreen(
                     GoogleSearchHubHeader(
                         searchQuery = homeSearchQuery,
                         onSearchQueryChange = { homeSearchQuery = it },
-                        telemetry = telemetry,
+                        onCreateNote = { type ->
+                            when (type) {
+                                StorypadNoteType.TEXT, StorypadNoteType.TEMPLATE, StorypadNoteType.QUICK -> onNavigateToNewEntry()
+                                StorypadNoteType.AUDIO -> showQuickDictateModal = true
+                                StorypadNoteType.IMAGE -> showPhotoChoiceDialog = true
+                            }
+                        },
                         nextReminder = nextReminder,
                         weather = realWeather,
                         solarLabel = glanceSnapshot.solarLabel,
@@ -301,9 +306,6 @@ fun TimelineScreen(
                                     viewModel.calendarSyncManager.requiredCalendarPermissions()
                                 )
                             }
-                        },
-                        onActivateSteps = {
-                            activityPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
                         },
                         onSettingsClick = { viewModel.selectTab(MainNavTab.SETTINGS) }
                     )
@@ -709,139 +711,55 @@ fun TimelineScreen(
 
                                 Spacer(modifier = Modifier.height(12.dp))
 
-                                // Quick glanceable metrics: Pasos, Pantalla, Recordatorios
+                                // Compact, consistent metric tiles: one-line values/labels prevent
+                                // narrow cards from breaking words vertically on small phones.
+                                val screenTimeText = telemetry.screenTimeMinutes?.let {
+                                    val h = it / 60
+                                    val m = it % 60
+                                    if (h > 0) "${h}h ${m}m" else "${m}m"
+                                } ?: "—"
+                                val eventCount = calendarEvents.size
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    // Steps
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = NowBriefVitalsGreen.copy(alpha = 0.10f),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clickable {
-                                                if (!telemetry.hasActivityRecognitionPermission) {
-                                                    activityPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-                                                }
-                                            }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.DirectionsWalk,
-                                                contentDescription = null,
-                                                tint = NowBriefVitalsGreen,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Column {
-                                                Text(
-                                                    text = if (telemetry.hasActivityRecognitionPermission && telemetry.isStepSensorAvailable) {
-                                                        "${telemetry.todaySteps}"
-                                                    } else {
-                                                        "Pasos"
-                                                    },
-                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                    color = NowBriefVitalsGreen
-                                                )
-                                                Text(
-                                                    text = if (telemetry.hasActivityRecognitionPermission) "pasos hoy" else "activar",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.width(8.dp))
-
-                                    // Screen Time
-                                    val screenTimeText = telemetry.screenTimeMinutes?.let {
-                                        val h = it / 60
-                                        val m = it % 60
-                                        if (h > 0) "${h}h ${m}m" else "${m}m"
-                                    } ?: "—"
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = NowBriefNewsBlue.copy(alpha = 0.10f),
+                                    GlanceMetricTile(
+                                        icon = Icons.AutoMirrored.Filled.DirectionsWalk,
+                                        tint = NowBriefVitalsGreen,
+                                        value = if (telemetry.hasActivityRecognitionPermission && telemetry.isStepSensorAvailable) {
+                                            telemetry.todaySteps.toString()
+                                        } else "Pasos",
+                                        label = if (telemetry.hasActivityRecognitionPermission) "pasos hoy" else "activar",
+                                        onClick = if (!telemetry.hasActivityRecognitionPermission) {
+                                            { activityPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION) }
+                                        } else null,
                                         modifier = Modifier.weight(1f)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Smartphone,
-                                                contentDescription = null,
-                                                tint = NowBriefNewsBlue,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Column {
-                                                Text(
-                                                    text = screenTimeText,
-                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                    color = NowBriefNewsBlue
-                                                )
-                                                Text(
-                                                    text = "pantalla",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    GlanceMetricTile(
+                                        icon = Icons.Default.Smartphone,
+                                        tint = NowBriefNewsBlue,
+                                        value = screenTimeText,
+                                        label = "pantalla",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    GlanceMetricTile(
+                                        icon = Icons.Default.CalendarToday,
+                                        tint = GoogleBlue,
+                                        value = if (telemetry.hasCalendarPermission) {
+                                            "$eventCount ${if (eventCount == 1) "evento" else "eventos"}"
+                                        } else "Conectar",
+                                        label = "agenda",
+                                        onClick = {
+                                            if (telemetry.hasCalendarPermission) {
+                                                viewModel.calendarSyncManager.openCalendarApp()
+                                            } else {
+                                                calendarPermissionLauncher.launch(
+                                                    viewModel.calendarSyncManager.requiredCalendarPermissions()
                                                 )
                                             }
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.width(8.dp))
-
-                                    // Calendar / Agenda status
-                                    val eventCount = calendarEvents.size
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = GoogleBlue.copy(alpha = 0.10f),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clickable {
-                                                if (telemetry.hasCalendarPermission) {
-                                                    viewModel.calendarSyncManager.openCalendarApp()
-                                                } else {
-                                                    calendarPermissionLauncher.launch(
-                                                        viewModel.calendarSyncManager.requiredCalendarPermissions()
-                                                    )
-                                                }
-                                            }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.CalendarToday,
-                                                contentDescription = null,
-                                                tint = GoogleBlue,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Column {
-                                                Text(
-                                                    text = if (telemetry.hasCalendarPermission) "$eventCount eventos" else "Conectar",
-                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                    color = GoogleBlue
-                                                )
-                                                Text(
-                                                    text = "agenda",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
 
                                 if (briefingExpanded) {
@@ -1072,21 +990,6 @@ fun TimelineScreen(
             }
         }
 
-        // Storypad Floating Action Button for New Note
-        StorypadNewNoteFab(
-            onTriggerType = { type ->
-                when (type) {
-                    StorypadNoteType.TEXT -> onNavigateToNewEntry()
-                    StorypadNoteType.AUDIO -> showQuickDictateModal = true
-                    StorypadNoteType.IMAGE -> showPhotoChoiceDialog = true
-                    StorypadNoteType.TEMPLATE -> onNavigateToNewEntry()
-                    StorypadNoteType.QUICK -> onNavigateToNewEntry()
-                }
-            },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 100.dp)
-        )
     }
 
     // Photo / Lens Choice Dialog
@@ -1206,6 +1109,48 @@ fun TimelineScreen(
  * of chips on the notes home. Rendered from [DeskShortcuts.homeHeader] so the
  * labels stay in one place.
  */
+@Composable
+private fun GlanceMetricTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: androidx.compose.ui.graphics.Color,
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = tint.copy(alpha = 0.10f),
+        modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
+                color = tint,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
 @Composable
 private fun HomeHeaderActions(
     onOpenNews: () -> Unit,
