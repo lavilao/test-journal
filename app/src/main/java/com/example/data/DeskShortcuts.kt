@@ -26,12 +26,11 @@ object DeskShortcuts {
 
     /**
      * The home used to be a desk with a card holding [classic]. The home is now
-     * the notes screen itself. Only the destinations without a permanent
-     * control of their own belong here: news and routines. The assistant is
-     * already the microphone inside the search bar and settings is the avatar
-     * in the top bar, so repeating them as chips was duplicate UI.
+     * the notes screen itself. Only destinations without an always-visible
+     * destination control belong here. News already has its feed tab, the
+     * assistant is the search microphone, and settings is the top-bar avatar.
      */
-    val homeHeader: List<DeskShortcut> = listOf(NEWS, ROUTINES)
+    val homeHeader: List<DeskShortcut> = listOf(ROUTINES)
         .mapNotNull { id -> classic.firstOrNull { it.id == id } }
 
     fun byId(id: String): DeskShortcut? = classic.firstOrNull { it.id == id }

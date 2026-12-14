@@ -373,8 +373,7 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                                     onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
                                     onOpenLens = { screenState = AppScreen.Lens },
                                     onOpenAssistant = { screenState = AppScreen.Assistant },
-                                    onOpenRoutines = { screenState = AppScreen.Routines },
-                                    onOpenNews = { screenState = AppScreen.News }
+                                    onOpenRoutines = { screenState = AppScreen.Routines }
                                 )
                                 MainNavTab.BUSCAR -> GoogleUniversalSearchScreen(
                                     viewModel = viewModel,
@@ -508,12 +507,10 @@ private fun NowBriefGlassNavBar(
         GlassTab(label = "Actividad", icon = Icons.Default.History)
     )
     val selected = when (currentTab) {
-        MainNavTab.INICIO -> 0
+        MainNavTab.INICIO, MainNavTab.SETTINGS -> 0
         MainNavTab.BUSCAR -> 1
         MainNavTab.NOTIFICACIONES -> 2
-        MainNavTab.ACTIVIDAD -> 3
-        MainNavTab.GRAPH, MainNavTab.ENTITIES -> 3
-        MainNavTab.SETTINGS -> 0
+        MainNavTab.ACTIVIDAD, MainNavTab.GRAPH, MainNavTab.ENTITIES -> 3
     }
     val tabTargets = listOf(
         MainNavTab.INICIO,

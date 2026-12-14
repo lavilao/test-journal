@@ -269,7 +269,7 @@ fun GoogleUniversalSearchScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 14.dp,
-                bottom = navBottom + 96.dp
+                bottom = navBottom + 120.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -295,6 +295,36 @@ fun GoogleUniversalSearchScreen(
                     }
                 }
             } else {
+                val noResultsForSelection = when (selectedTab) {
+                    UniversalSearchTab.TODO -> storageGranted && contactsPermissionGranted &&
+                        contactResults.isEmpty() && fileResults.isEmpty() && matchedNoteHits.isEmpty() && matchedNews.isEmpty()
+                    UniversalSearchTab.CONTACTOS -> contactsPermissionGranted && contactResults.isEmpty()
+                    UniversalSearchTab.ARCHIVOS -> storageGranted && fileResults.isEmpty()
+                    UniversalSearchTab.NOTAS -> matchedNoteHits.isEmpty()
+                    UniversalSearchTab.NOTICIAS -> matchedNews.isEmpty()
+                }
+                if (!semanticSearch.isSearching && noResultsForSelection) {
+                    item {
+                        LiquidGlassCard(
+                            cornerRadius = 18.dp,
+                            contentPadding = 18.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    "No encontramos resultados",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    "Prueba con otras palabras o cambia los filtros.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
                 if (!storageGranted) {
                     item {
                         LiquidGlassCard(

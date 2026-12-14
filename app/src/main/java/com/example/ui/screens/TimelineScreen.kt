@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -125,11 +128,11 @@ fun TimelineScreen(
     onNavigateToEntity: (Long) -> Unit = {},
     onOpenLens: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
-    onOpenRoutines: () -> Unit = {},
-    onOpenNews: () -> Unit = {}
+    onOpenRoutines: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val dockInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 120.dp
 
     val entries by viewModel.entries.collectAsState()
     val vaultItems by viewModel.vaultItems.collectAsState()
@@ -297,7 +300,7 @@ fun TimelineScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding(),
-                contentPadding = PaddingValues(bottom = 132.dp),
+                contentPadding = PaddingValues(bottom = dockInset + 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
@@ -332,7 +335,6 @@ fun TimelineScreen(
                 // buried behind another layer.
                 item {
                     HomeHeaderActions(
-                        onOpenNews = onOpenNews,
                         onOpenRoutines = onOpenRoutines
                     )
                 }
@@ -817,16 +819,7 @@ fun TimelineScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(
                                     selected = selectedFeedView == HomeFeedView.NOTICIAS,
-                                    // Tapping the news chip while already on
-                                    // news opens the full browser, so the old
-                                    // "Ver todas" affordance is not needed.
-                                    onClick = {
-                                        if (selectedFeedView == HomeFeedView.NOTICIAS) {
-                                            onOpenNews()
-                                        } else {
-                                            selectedFeedView = HomeFeedView.NOTICIAS
-                                        }
-                                    },
+                                    onClick = { selectedFeedView = HomeFeedView.NOTICIAS },
                                     leadingIcon = {
                                         Icon(Icons.Default.RssFeed, contentDescription = null, modifier = Modifier.size(16.dp))
                                     },
@@ -836,7 +829,6 @@ fun TimelineScreen(
                                         selectedLabelColor = GoogleBlue
                                     )
                                 )
-
                                 FilterChip(
                                     selected = selectedFeedView == HomeFeedView.MEMORIAS,
                                     onClick = { selectedFeedView = HomeFeedView.MEMORIAS },
@@ -1187,11 +1179,9 @@ private fun GlanceMetricTile(
 
 @Composable
 private fun HomeHeaderActions(
-    onOpenNews: () -> Unit,
     onOpenRoutines: () -> Unit
 ) {
     val actions: Map<String, Pair<androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>> = mapOf(
-        DeskShortcuts.NEWS to (Icons.Default.RssFeed to onOpenNews),
         DeskShortcuts.ROUTINES to (Icons.Default.AutoAwesome to onOpenRoutines)
     )
     Row(

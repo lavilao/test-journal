@@ -147,7 +147,7 @@ fun GoogleNotificationsScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 16.dp,
-                bottom = navBottom + 96.dp
+                bottom = navBottom + 120.dp
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {

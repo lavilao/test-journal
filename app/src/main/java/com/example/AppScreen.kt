@@ -82,8 +82,7 @@ fun ambientWeightFor(screen: AppScreen, currentTab: MainNavTab): AmbientWeight =
     AppScreen.Lens -> AmbientWeight.NONE
     is AppScreen.Edit -> AmbientWeight.QUIET
     is AppScreen.Main -> when (currentTab) {
-        // The notes home and the editor put dark ink straight on the sky, so
-        // the sky is only a hint of light behind them.
+        // The home keeps a hint of sky behind the notes and day context.
         MainNavTab.INICIO -> AmbientWeight.QUIET
         // These are made of glass cards: the sky is the point of the screen.
         MainNavTab.ACTIVIDAD, MainNavTab.NOTIFICACIONES -> AmbientWeight.FULL

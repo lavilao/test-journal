@@ -17,8 +17,8 @@ class NotesHomeTest {
     fun `header shortcuts only cover destinations without a permanent control`() {
         val ids = DeskShortcuts.homeHeader.map { it.id }.toSet()
 
-        assertTrue("RSS news must stay reachable", DeskShortcuts.NEWS in ids)
         assertTrue("routines must stay reachable", DeskShortcuts.ROUTINES in ids)
+        assertTrue("news already has its own feed and must not be repeated", DeskShortcuts.NEWS !in ids)
         // A chip for these duplicated an always-visible control: the search
         // bar microphone and the top bar settings avatar.
         assertTrue("the assistant chip duplicated the search microphone", DeskShortcuts.ASSISTANT !in ids)
@@ -27,7 +27,7 @@ class NotesHomeTest {
 
     @Test
     fun `header shortcuts are real shortcuts, never blanks`() {
-        assertEquals(2, DeskShortcuts.homeHeader.size)
+        assertEquals(1, DeskShortcuts.homeHeader.size)
         DeskShortcuts.homeHeader.forEach { shortcut ->
             assertEquals(shortcut, DeskShortcuts.byId(shortcut.id))
             assertTrue(shortcut.label.isNotBlank())
