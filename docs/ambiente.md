@@ -86,3 +86,13 @@ El snapshot no contiene aún pasos, tendencias, noticias, salud ni tareas. Esos
 sistemas tienen fuentes, permisos y frescuras distintas; agregarlos debe ser un
 cambio explícito en el productor y sus tests, nunca una lectura ad hoc desde una
 superficie.
+
+## Entrada de nuevas señales
+
+`GlancePolicy.select` (`semantic/GlancePolicy.kt`) es el contrato puro para
+incorporar futuras señales al snapshot. Cada candidato declara prioridad,
+cuándo se observó, caducidad opcional y prioridad mínima de su propia fuente.
+La política descarta datos expirados, aplica ambos umbrales, ordena de forma
+determinista y limita cuántos llegan a una superficie. No consulta APIs ni
+supone que un dato es fresco porque exista. `GlancePolicyTest` fija esas reglas
+antes de conectar sensores/modelos nuevos.
