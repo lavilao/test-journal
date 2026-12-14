@@ -46,7 +46,9 @@ data class GlanceSnapshot(
             // Weather cache has a real observation timestamp; expire it after
             // 6 hours rather than presenting yesterday's temperature as now.
             val weatherIsFresh = weather.temperature != null &&
-                weather.lastUpdated?.let { nowMillis - it in 0..WEATHER_MAX_AGE_MILLIS } == true
+                weather.lastUpdated?.let { age ->
+                    age <= nowMillis && nowMillis - age < WEATHER_MAX_AGE_MILLIS
+                } == true
             val condition = weather.conditionText?.takeIf { weatherIsFresh }
             val place = weather.locationName?.takeIf { weatherIsFresh && it.isNotBlank() }
             val temperature = weather.temperature.takeIf { weatherIsFresh }
