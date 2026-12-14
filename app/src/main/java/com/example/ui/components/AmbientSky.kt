@@ -2,6 +2,8 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -13,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -90,6 +94,30 @@ fun AmbientSkyHost(
             } else {
                 StaticNotionWorkspaceBackdrop()
             }
+        }
+
+        // Paper wash: the theme's ink is what has to stay readable, so the
+        // ambient layer guarantees the backdrop is a light surface in light
+        // mode. Applied here, once, so every backdrop renderer gets it.
+        val washAlpha = AmbientSurfaceSpec.paperWashAlpha(
+            darkTheme = isSystemInDarkTheme(),
+            weight = weight
+        )
+        if (washAlpha > 0f) {
+            val paper = Color(0xFFFBFAF8)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                paper.copy(alpha = (washAlpha + 0.10f).coerceAtMost(0.8f)),
+                                paper.copy(alpha = washAlpha),
+                                paper.copy(alpha = (washAlpha + 0.06f).coerceAtMost(0.8f))
+                            )
+                        )
+                    )
+            )
         }
         content()
     }

@@ -68,6 +68,31 @@ data class AmbientSurfaceSpec(
         }
 
         /**
+         * How much paper to lay over the sky so the theme's ink stays readable.
+         *
+         * In light mode the ink is dark while the sky above the horizon is a
+         * saturated blue (luminance ~0.12), and the translucent scheme paints
+         * `background` fully transparent, so any text drawn straight on the sky
+         * landed at 1.1-1.5:1 on the device. The wash is a property of the
+         * ambient layer as a whole, so it applies to every backdrop renderer
+         * instead of only the dynamic one.
+         *
+         * Dark mode needs no wash: its ink is light and the sky is dark.
+         */
+        fun paperWashAlpha(darkTheme: Boolean, weight: AmbientWeight): Float {
+            if (darkTheme) return 0f
+            return when (weight) {
+                // Sky fully visible: heavy, but the sky is what the user came for.
+                AmbientWeight.FULL -> 0.32f
+                AmbientWeight.SUBTLE -> 0.42f
+                // Ink straight on the sky (notes list, editor): needs the most.
+                AmbientWeight.QUIET -> 0.55f
+                // Nothing is drawn behind these screens.
+                AmbientWeight.NONE -> 0f
+            }
+        }
+
+        /**
          * Resolves the backdrop for a screen. [isDark] is not used to change
          * *whether* the sky shows, only recorded for callers that need it; the
          * sky palette already handles dark mode itself.
