@@ -2,7 +2,6 @@ package com.example
 
 import com.example.semantic.GlanceEvent
 import com.example.semantic.GlanceSnapshot
-import com.example.semantic.morningBriefLine
 import com.example.semantic.summaryLine
 import com.example.semantic.widgetWeatherText
 import com.example.telemetry.RealWeatherData
@@ -51,7 +50,8 @@ class GlanceSnapshotTest {
                 temperature = 18,
                 weatherCode = 3,
                 conditionText = "Nublado",
-                locationName = "Madrid"
+                locationName = "Madrid",
+                lastUpdated = at(8, 59)
             ),
             nowMillis = at(9),
             nextEvent = GlanceEvent("Revisión semanal", at(11), "Oficina"),
@@ -63,7 +63,7 @@ class GlanceSnapshotTest {
         assertTrue(snapshot.hasRealWeather)
         assertEquals(
             "Mañana. nublado, 18 grados en Madrid. Hoy: «Revisión semanal» a las 11:00 en Oficina.",
-            snapshot.morningBriefLine()
+            snapshot.briefLine
         )
         assertEquals("Mañana · Nublado · 18°", snapshot.summaryLine())
         assertEquals("Revisión semanal", snapshot.nextEvent?.title)
@@ -89,7 +89,7 @@ class GlanceSnapshotTest {
         )
         assertFalse(snapshot.hasRealWeather)
         assertEquals("Clima sin configurar", snapshot.weatherLabel)
-        assertEquals("Mediodía.", snapshot.morningBriefLine())
+        assertEquals("Mediodía.", snapshot.briefLine)
         assertEquals("Mediodía", snapshot.summaryLine())
     }
 
@@ -99,7 +99,7 @@ class GlanceSnapshotTest {
         val night = GlanceSnapshot.create(RealWeatherData(), nowMillis = at(23))
         assertEquals(SunCycle.Phase.MORNING, morning.solarPhase)
         assertEquals("Mañana", morning.solarLabel)
-        assertEquals("Mañana.", morning.morningBriefLine())
+        assertEquals("Mañana.", morning.briefLine)
         assertEquals(SunCycle.Phase.NIGHT, night.solarPhase)
         assertEquals("Noche", night.solarLabel)
     }
@@ -107,23 +107,74 @@ class GlanceSnapshotTest {
     @Test
     fun `temperature can be used even if the weather code was not cached`() {
         val cachedTemp = GlanceSnapshot.create(
-            weather = RealWeatherData(temperature = 17, locationName = "Quito"),
+            weather = RealWeatherData(temperature = 17, locationName = "Quito", lastUpdated = at(9, 59)),
             nowMillis = at(10)
         )
         assertTrue(cachedTemp.hasRealWeather)
-        assertEquals("Mañana. clima actual, 17 grados en Quito.", cachedTemp.morningBriefLine())
+        assertEquals("Mañana. clima actual, 17 grados en Quito.", cachedTemp.briefLine)
     }
 
     @Test
     fun `widget weather toggle hides weather but phase remains separate context`() {
         val snapshot = GlanceSnapshot.create(
-            weather = RealWeatherData(temperature = 18, weatherCode = 0, conditionText = "Despejado"),
+            weather = RealWeatherData(temperature = 18, weatherCode = 0, conditionText = "Despejado", lastUpdated = at(8, 59)),
             nowMillis = at(9),
             locale = Locale.forLanguageTag("es")
         )
         assertEquals("Despejado · 18°", snapshot.widgetWeatherText(showWeather = true))
         assertEquals("", snapshot.widgetWeatherText(showWeather = false))
         assertEquals("Mañana", snapshot.solarLabel)
+    }
+
+    @Test
+    fun `stale and future weather readings are omitted`() {
+        val stale = GlanceSnapshot.create(
+            weather = RealWeatherData(
+                temperature = 30,
+                weatherCode = 0,
+                conditionText = "Despejado",
+                lastUpdated = at(1)
+            ),
+            nowMillis = at(10)
+        )
+        assertFalse(stale.hasRealWeather)
+        assertEquals("Clima sin configurar", stale.weatherLabel)
+
+        val future = GlanceSnapshot.create(
+            weather = RealWeatherData(
+                temperature = 30,
+                weatherCode = 0,
+                conditionText = "Despejado",
+                lastUpdated = at(11)
+            ),
+            nowMillis = at(10)
+        )
+        assertFalse(future.hasRealWeather)
+    }
+
+    @Test
+    fun `weather expires at the freshness boundary`() {
+        val now = at(10)
+        val fresh = GlanceSnapshot.create(
+            weather = RealWeatherData(
+                temperature = 17,
+                weatherCode = 2,
+                conditionText = "Parcialmente nublado",
+                lastUpdated = now - GlanceSnapshot.WEATHER_MAX_AGE_MILLIS + 1
+            ),
+            nowMillis = now
+        )
+        val expired = GlanceSnapshot.create(
+            weather = RealWeatherData(
+                temperature = 17,
+                weatherCode = 2,
+                conditionText = "Parcialmente nublado",
+                lastUpdated = now - GlanceSnapshot.WEATHER_MAX_AGE_MILLIS
+            ),
+            nowMillis = now
+        )
+        assertTrue(fresh.hasRealWeather)
+        assertFalse(expired.hasRealWeather)
     }
 
     @Test
@@ -134,7 +185,7 @@ class GlanceSnapshotTest {
         )
         assertFalse(noTemp.hasRealWeather)
         assertEquals("Clima sin configurar", noTemp.weatherLabel)
-        assertTrue(noTemp.morningBriefLine()!!.startsWith("Tarde."))
-        assertFalse(noTemp.morningBriefLine()!!.contains("Lluvia"))
+        assertTrue(noTemp.briefLine!!.startsWith("Tarde."))
+        assertFalse(noTemp.briefLine!!.contains("Lluvia"))
     }
 }

@@ -30,6 +30,8 @@ data class GlanceSnapshot(
         get() = temperatureCelsius != null
 
     companion object {
+        const val WEATHER_MAX_AGE_MILLIS = 6 * 60 * 60_000L
+
         fun create(
             weather: RealWeatherData,
             nowMillis: Long,
@@ -41,16 +43,21 @@ data class GlanceSnapshot(
             val daylight = SunCycle.daylightFor(nowMillis, latitude, longitude)
             val phase = SunCycle.phaseAt(nowMillis, daylight)
             val solarLabel = phaseLabel(phase)
-            val condition = weather.conditionText?.takeIf { weather.temperature != null }
-            val place = weather.locationName?.takeIf { it.isNotBlank() }
+            // Weather cache has a real observation timestamp; expire it after
+            // 6 hours rather than presenting yesterday's temperature as now.
+            val weatherIsFresh = weather.temperature != null &&
+                weather.lastUpdated?.let { nowMillis - it in 0..WEATHER_MAX_AGE_MILLIS } == true
+            val condition = weather.conditionText?.takeIf { weatherIsFresh }
+            val place = weather.locationName?.takeIf { weatherIsFresh && it.isNotBlank() }
+            val temperature = weather.temperature.takeIf { weatherIsFresh }
             val weatherLabel = when {
-                weather.temperature == null -> "Clima sin configurar"
-                condition == null -> "${weather.temperature}°"
-                else -> "${condition.replaceFirstChar { it.titlecase(locale) }} · ${weather.temperature}°"
+                temperature == null -> "Clima sin configurar"
+                condition == null -> "${temperature}°"
+                else -> "${condition.replaceFirstChar { it.titlecase(locale) }} · ${temperature}°"
             }
-            val weatherLine = if (weather.temperature == null) null else buildString {
+            val weatherLine = if (temperature == null) null else buildString {
                 append(condition?.lowercase(locale) ?: "clima actual")
-                append(", ").append(weather.temperature).append(" grados")
+                append(", ").append(temperature).append(" grados")
                 if (place != null) append(" en ").append(place)
             }
             val briefLine = listOfNotNull(
@@ -61,7 +68,7 @@ data class GlanceSnapshot(
             return GlanceSnapshot(
                 generatedAtMillis = nowMillis,
                 weatherCode = weather.weatherCode,
-                temperatureCelsius = weather.temperature,
+                temperatureCelsius = temperature,
                 weatherCondition = condition,
                 locationName = place,
                 solarPhase = phase,
@@ -108,9 +115,6 @@ data class GlanceEvent(
         }
     }
 }
-
-/** The shared brief line includes solar context, weather (only if real), and an event if available. */
-fun GlanceSnapshot.morningBriefLine(): String? = briefLine
 
 /** Stable label with local phase first, then real weather if available. */
 fun GlanceSnapshot.summaryLine(): String = when {
