@@ -452,9 +452,17 @@ fun SunGradientBackground(
         }
 
         // 7. Adaptive header-contrast protective scrim so clock, greeting, and icons stay readable
-        val darkHeader = SunCycle.isDarkHeaderBackdrop(phase, weather, isDark)
-        val scrimColor = if (darkHeader) Color(0xFF061226) else Color(0xFFF3F6FA)
-        val scrimPeak = if (darkHeader) 0.40f else 0.44f
+        // The scrim has to match the ink, not the sky. Ink comes from the
+        // theme, so in light mode it is dark and only a paper scrim keeps it
+        // readable; darkening the header there used to paint dark ink onto a
+        // dark wash, which is the low-contrast header this fixes. The sky's
+        // own darkness still decides *how much* paper is needed.
+        val scrim = headerScrim(
+            darkTheme = isDark,
+            darkSky = SunCycle.isDarkHeaderBackdrop(phase, weather, isDark)
+        )
+        val scrimColor = Color(scrim.color)
+        val scrimPeak = scrim.peak
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
@@ -470,6 +478,26 @@ fun SunGradientBackground(
         )
     }
 }
+
+/**
+ * The wash drawn over the top of the sky so text sitting directly on it stays
+ * readable. It is deliberately a pure function: the ink colour comes from the
+ * theme, so the scrim's colour must too, and mixing the two up is invisible in
+ * code review but obvious on the phone.
+ *
+ * @param darkTheme whether the app is in dark mode (i.e. ink is light)
+ * @param darkSky whether the sky behind the header is itself dark
+ */
+internal fun headerScrim(darkTheme: Boolean, darkSky: Boolean): HeaderScrim =
+    if (darkTheme) {
+        // Light ink needs the sky pushed darker.
+        HeaderScrim(color = 0xFF061226, peak = 0.40f)
+    } else {
+        // Dark ink needs paper: darkening here was the low-contrast header.
+        HeaderScrim(color = 0xFFF7F6F3, peak = if (darkSky) 0.72f else 0.44f)
+    }
+
+internal data class HeaderScrim(val color: Long, val peak: Float)
 
 private fun DrawScope.drawCrescentMoon(
     center: Offset,
