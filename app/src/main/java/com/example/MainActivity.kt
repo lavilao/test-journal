@@ -374,8 +374,7 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                                     onOpenLens = { screenState = AppScreen.Lens },
                                     onOpenAssistant = { screenState = AppScreen.Assistant },
                                     onOpenRoutines = { screenState = AppScreen.Routines },
-                                    onOpenNews = { screenState = AppScreen.News },
-                                    onOpenSettings = { viewModel.selectTab(MainNavTab.SETTINGS) }
+                                    onOpenNews = { screenState = AppScreen.News }
                                 )
                                 MainNavTab.BUSCAR -> GoogleUniversalSearchScreen(
                                     viewModel = viewModel,

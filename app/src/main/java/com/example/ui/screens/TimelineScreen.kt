@@ -126,8 +126,7 @@ fun TimelineScreen(
     onOpenLens: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
     onOpenRoutines: () -> Unit = {},
-    onOpenNews: () -> Unit = {},
-    onOpenSettings: () -> Unit = {}
+    onOpenNews: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
