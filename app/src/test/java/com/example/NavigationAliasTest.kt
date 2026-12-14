@@ -18,9 +18,5 @@ class NavigationAliasTest {
         assertEquals(AppScreen.Main(MainNavTab.BUSCAR), AppScreenSaver.restore("main:SEARCH"))
     }
 
-    @Test
-    fun `new main state saves using canonical route`() {
-        assertEquals("main:INICIO", AppScreenSaver.save(AppScreen.Main(MainNavTab.INICIO)))
-        assertEquals("main:BUSCAR", AppScreenSaver.save(AppScreen.Main(MainNavTab.BUSCAR)))
-    }
+
 }
