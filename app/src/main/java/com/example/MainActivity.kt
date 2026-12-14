@@ -339,11 +339,6 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                         viewModel.selectTab(homeTab)
                     }
                 }
-                // The legacy TIMELINE destination is the home now; a session
-                // restored from an old save lands back on INICIO.
-                if (currentTab == MainNavTab.TIMELINE) {
-                    LaunchedEffect(Unit) { viewModel.selectTab(homeTab) }
-                }
             }
         }
 
@@ -372,7 +367,7 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                             when (currentTab) {
                                 // The notes screen is the app home: no desk
                                 // or brief in front of it any more.
-                                MainNavTab.INICIO, MainNavTab.TIMELINE -> TimelineScreen(
+                                MainNavTab.INICIO -> TimelineScreen(
                                     viewModel = viewModel,
                                     onNavigateToNewEntry = { screenState = AppScreen.Edit(null) },
                                     onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
@@ -382,7 +377,7 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                                     onOpenNews = { screenState = AppScreen.News },
                                     onOpenSettings = { viewModel.selectTab(MainNavTab.SETTINGS) }
                                 )
-                                MainNavTab.BUSCAR, MainNavTab.VAULT, MainNavTab.SEARCH -> GoogleUniversalSearchScreen(
+                                MainNavTab.BUSCAR -> GoogleUniversalSearchScreen(
                                     viewModel = viewModel,
                                     onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
                                     onOpenVoiceModal = { screenState = AppScreen.Assistant }
@@ -514,8 +509,8 @@ private fun NowBriefGlassNavBar(
         GlassTab(label = "Actividad", icon = Icons.Default.History)
     )
     val selected = when (currentTab) {
-        MainNavTab.INICIO, MainNavTab.TIMELINE -> 0
-        MainNavTab.BUSCAR, MainNavTab.VAULT, MainNavTab.SEARCH -> 1
+        MainNavTab.INICIO -> 0
+        MainNavTab.BUSCAR -> 1
         MainNavTab.NOTIFICACIONES -> 2
         MainNavTab.ACTIVIDAD -> 3
         MainNavTab.GRAPH, MainNavTab.ENTITIES -> 3

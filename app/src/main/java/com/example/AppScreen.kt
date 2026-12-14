@@ -43,8 +43,14 @@ internal val AppScreenSaver: Saver<AppScreen, String> = Saver(
         val arg = parts.getOrNull(1)
         val arg2 = parts.getOrNull(2)
         when (parts.firstOrNull()) {
-            "main" -> runCatching { AppScreen.Main(MainNavTab.valueOf(arg ?: "INICIO")) }
-                .getOrDefault(AppScreen.Main(MainNavTab.INICIO))
+            "main" -> when (arg) {
+                // State written by older app versions: these tabs were aliases,
+                // not distinct destinations. Restore to the canonical route.
+                "TIMELINE" -> AppScreen.Main(MainNavTab.INICIO)
+                "VAULT", "SEARCH" -> AppScreen.Main(MainNavTab.BUSCAR)
+                else -> runCatching { AppScreen.Main(MainNavTab.valueOf(arg ?: "INICIO")) }
+                    .getOrDefault(AppScreen.Main(MainNavTab.INICIO))
+            }
             "edit" -> AppScreen.Edit(
                 entryId = arg?.toLongOrNull()?.takeIf { it > 0L },
                 parentEntryId = arg2?.toLongOrNull()?.takeIf { it > 0L }
@@ -78,7 +84,7 @@ fun ambientWeightFor(screen: AppScreen, currentTab: MainNavTab): AmbientWeight =
     is AppScreen.Main -> when (currentTab) {
         // The notes home and the editor put dark ink straight on the sky, so
         // the sky is only a hint of light behind them.
-        MainNavTab.INICIO, MainNavTab.TIMELINE -> AmbientWeight.QUIET
+        MainNavTab.INICIO -> AmbientWeight.QUIET
         // These are made of glass cards: the sky is the point of the screen.
         MainNavTab.ACTIVIDAD, MainNavTab.NOTIFICACIONES -> AmbientWeight.FULL
         MainNavTab.SETTINGS -> AmbientWeight.SUBTLE

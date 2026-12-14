@@ -50,11 +50,6 @@ class AmbientRoutesTest {
     @Test
     fun `the notes home keeps a hint of sky`() {
         assertEquals(AmbientWeight.QUIET, weight(AppScreen.Main(MainNavTab.INICIO)))
-        assertEquals(
-            "the legacy TIMELINE route is the same home",
-            AmbientWeight.QUIET,
-            weight(AppScreen.Main(MainNavTab.TIMELINE))
-        )
     }
 
     @Test

@@ -81,11 +81,8 @@ enum class MainNavTab {
     BUSCAR,
     NOTIFICACIONES,
     ACTIVIDAD,
-    TIMELINE,
-    VAULT,
     GRAPH,
     ENTITIES,
-    SEARCH,
     SETTINGS
 }
 

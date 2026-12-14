@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * The desk home was removed: "todas las notas" is the app home now. Those
  * destinations used to hang off the desk, so they must hang off the notes
- * screen header instead, and the legacy TIMELINE route must still resolve.
+ * screen header instead; legacy tab aliases restore to canonical destinations.
  */
 class NotesHomeTest {
 
