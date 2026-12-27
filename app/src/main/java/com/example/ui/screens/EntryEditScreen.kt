@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -240,6 +241,8 @@ fun EntryEditScreen(
     var showPriorityMenu by remember { mutableStateOf(false) }
 
     val pages = remember { mutableStateListOf<JournalPage>() }
+    val hasContent = title.isNotBlank() || body.isNotBlank() ||
+        attachedImages.isNotEmpty() || audioRecords.isNotEmpty() || pages.isNotEmpty()
     var showAddPageDialog by rememberSaveable { mutableStateOf(false) }
     var newPageTitle by rememberSaveable { mutableStateOf("") }
     var newPageBody by rememberSaveable { mutableStateOf("") }
@@ -394,6 +397,19 @@ fun EntryEditScreen(
         )
     }
 
+    // Keep the system back gesture consistent with the visible back button.
+    // The Activity-level handler only changes routes, which used to silently
+    // discard text entered in the editor.
+    fun leaveEditor() {
+        if (hasContent) {
+            persistEntry { onBack() }
+        } else {
+            onBack()
+        }
+    }
+
+    BackHandler(onBack = ::leaveEditor)
+
     fun triggerVoiceCapture() {
         val hasPerm = ContextCompat.checkSelfPermission(
             context, Manifest.permission.RECORD_AUDIO
@@ -435,7 +451,7 @@ fun EntryEditScreen(
             "lens" -> {
                 bodyFieldValue = cleared
                 body = cleared.text
-                if (title.isNotBlank() || body.isNotBlank()) {
+                if (hasContent) {
                     persistEntry { onOpenLens() }
                 } else {
                     onOpenLens()
@@ -472,13 +488,7 @@ fun EntryEditScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = {
-                            if (title.isNotBlank() || body.isNotBlank()) {
-                                persistEntry { onBack() }
-                            } else {
-                                onBack()
-                            }
-                        },
+                        onClick = ::leaveEditor,
                         modifier = Modifier.testTag("edit_back_button")
                     ) {
                         Icon(
@@ -567,7 +577,7 @@ fun EntryEditScreen(
 
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (title.isNotBlank() || body.isNotBlank()) {
+                        color = if (hasContent) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.surfaceVariant
@@ -575,7 +585,7 @@ fun EntryEditScreen(
                         modifier = Modifier
                             .padding(end = 6.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .clickable(enabled = title.isNotBlank() || body.isNotBlank()) {
+                            .clickable(enabled = hasContent) {
                                 persistEntry(onSaved)
                             }
                             .testTag("save_entry_button")
@@ -587,7 +597,7 @@ fun EntryEditScreen(
                             Icon(
                                 Icons.Default.Check,
                                 contentDescription = "Guardar",
-                                tint = if (title.isNotBlank() || body.isNotBlank()) {
+                                tint = if (hasContent) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -598,7 +608,7 @@ fun EntryEditScreen(
                             Text(
                                 text = "Listo",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (title.isNotBlank() || body.isNotBlank()) {
+                                color = if (hasContent) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -780,7 +790,7 @@ fun EntryEditScreen(
                             photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }
                         DockIconBtn(Icons.Default.DocumentScanner, "Escanear Lens") {
-                            if (title.isNotBlank() || body.isNotBlank()) {
+                            if (hasContent) {
                                 persistEntry { onOpenLens() }
                             } else {
                                 onOpenLens()
