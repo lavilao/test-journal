@@ -2,7 +2,6 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.model.EntryWithRelations
-import com.example.ui.theme.ForestPrimary
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -57,9 +56,9 @@ fun GoogleMemoryCard(
     val hasAudio = entryWithRelations.audioRecords.isNotEmpty()
     val photoUri = entry.imageUri ?: entryWithRelations.mediaItems.firstOrNull()?.uri
 
-    val dateFormatted = remember(entry.createdAt) {
+    val dateFormatted = remember(entry.journalDate) {
         val df = SimpleDateFormat("d MMM", Locale.getDefault())
-        df.format(Date(entry.createdAt))
+        df.format(Date(entry.journalDate))
     }
 
     Card(
@@ -71,13 +70,14 @@ fun GoogleMemoryCard(
                 MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
             }
         ),
-        border = if (selected) BorderStroke(2.dp, GoogleBlue) else null,
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 0.dp else 1.dp),
         modifier = modifier
             .fillMaxWidth()
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = { onLongClick?.invoke() }
+                onLongClickLabel = "Seleccionar nota",
+                onLongClick = onLongClick
             )
             .testTag("google_memory_card_${entry.id}")
     ) {
@@ -100,78 +100,43 @@ fun GoogleMemoryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val tagText = entryWithRelations.tags.firstOrNull()?.name ?: "Nota"
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = ForestPrimary.copy(alpha = 0.12f)
-                    ) {
-                        Text(
-                            text = "#$tagText",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp
-                            ),
-                            color = ForestPrimary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
+                    if (entry.isPinned) {
+                        Icon(Icons.Default.PushPin, "Nota fijada", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                     }
-
                     Text(
-                        text = "•  $dateFormatted",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = dateFormatted,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
-
                     if (hasAudio) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = GoogleRed.copy(alpha = 0.12f)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Mic,
-                                    contentDescription = "Audio",
-                                    tint = GoogleRed,
-                                    modifier = Modifier.size(10.dp)
-                                )
-                                Spacer(modifier = Modifier.width(2.dp))
-                                Text(
-                                    text = "Voz",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = GoogleRed
-                                )
-                            }
-                        }
+                        Icon(Icons.Default.Mic, "Con audio", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                    }
+                    entryWithRelations.tags.firstOrNull()?.let { tag ->
+                        Text(
+                            text = "#" + tag.name,
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Title (max 1 line, bold)
+                val preview = remember(entry.title, entry.body, hasAudio, photoUri) {
+                    notePreview(entry.title, entry.body, hasAudio, photoUri != null)
+                }
                 Text(
-                    text = entry.title.ifBlank { "Nota sin título" },
+                    text = preview.title,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-
-                // Clean snippet (max 2 lines, no markdown clutter)
-                val cleanSnippet = remember(entry.body) {
-                    entry.body
-                        .replace(Regex("#+\\s*"), "")
-                        .replace(Regex("\\[(.*?)\\]\\(.*?\\)"), "$1")
-                        .replace(Regex("[*_~`]"), "")
-                        .replace("\n", " ")
-                        .trim()
-                }
-
+                val cleanSnippet = preview.snippet
                 if (cleanSnippet.isNotBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
