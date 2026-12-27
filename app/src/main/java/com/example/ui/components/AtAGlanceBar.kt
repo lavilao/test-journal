@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLocation
 import androidx.compose.material.icons.filled.Alarm
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.filled.WbCloudy
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -57,7 +59,6 @@ import java.util.Locale
 /** One rotating contextual line of the At a Glance bar. */
 private data class GlanceChip(
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val tint: Color,
     val text: String,
     val onClick: (() -> Unit)? = null
 )
@@ -74,7 +75,7 @@ fun AtAGlanceBar(
     onCalendarClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val dateFormat = remember { SimpleDateFormat("EEEE, d 'de' MMMM", Locale.getDefault()) }
+    val dateFormat = remember { SimpleDateFormat("EEE d 'de' MMM", Locale.getDefault()) }
     val formattedDate = remember { dateFormat.format(Date()).replaceFirstChar { it.uppercase() } }
 
     val hasWeather = weather.temperature != null
@@ -83,7 +84,8 @@ fun AtAGlanceBar(
         1, 2, 3 -> Icons.Default.WbCloudy
         else -> Icons.Default.Cloud
     }
-    val weatherTint: Color = if (weather.weatherCode == 0) GoogleYellow else GoogleBlue
+    val weatherDescription = listOfNotNull(weather.conditionText, weather.locationName)
+        .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
 
     // ------------------------------------------------------------------
     // Rotating contextual chips — everything REAL, in the spirit of the
@@ -129,40 +131,19 @@ fun AtAGlanceBar(
         }
     }
 
-    val chips = remember(calendarEvent, nextReminder, nextAlarmText, lowBatteryText, predictedAppLabel) {
+    val chips = remember(calendarEvent, nextReminder, nextAlarmText, lowBatteryText, predictedAppLabel,
+        onCalendarClick, onReminderClick) {
         buildList {
-            calendarEvent?.let { ev ->
-                add(
-                    GlanceChip(
-                        Icons.Default.CalendarToday,
-                        GoogleBlue,
-                        "${timeFormat.format(Date(ev.startMillis))} • ${ev.title}",
-                        onCalendarClick
-                    )
-                )
+            calendarEvent?.let { event ->
+                add(GlanceChip(Icons.Default.CalendarToday,
+                    "${timeFormat.format(Date(event.startMillis))} · ${event.title}", onCalendarClick))
             }
-            nextReminder?.let { r ->
-                add(GlanceChip(Icons.Default.CheckCircle, GoogleGreen, "Recordatorio: ${r.title}", onReminderClick))
+            nextReminder?.let { reminder ->
+                add(GlanceChip(Icons.Default.CheckCircle, "Recordatorio: ${reminder.title}", onReminderClick))
             }
-            nextAlarmText?.let {
-                add(GlanceChip(Icons.Default.Alarm, GoogleRed, it, null))
-            }
-            lowBatteryText?.let {
-                add(GlanceChip(Icons.Default.BatteryAlert, GoogleRed, it, null))
-            }
-            predictedAppLabel?.let {
-                add(GlanceChip(Icons.Default.AutoAwesome, GoogleBlue, "Sueles abrir $it a esta hora", null))
-            }
-            if (isEmpty()) {
-                add(
-                    GlanceChip(
-                        Icons.Default.Cloud,
-                        GoogleBlue,
-                        if (hasWeather) "${weather.conditionText} • ${weather.locationName}" else "Toca para elegir tu ciudad y ver el clima",
-                        if (hasWeather) onWeatherClick else onChooseCityClick
-                    )
-                )
-            }
+            nextAlarmText?.let { add(GlanceChip(Icons.Default.Alarm, it)) }
+            lowBatteryText?.let { add(GlanceChip(Icons.Default.BatteryAlert, it)) }
+            predictedAppLabel?.let { add(GlanceChip(Icons.Default.AutoAwesome, "Sueles abrir $it a esta hora")) }
         }
     }
 
@@ -179,110 +160,111 @@ fun AtAGlanceBar(
         }
     }
 
-    // Pixel Style: Borderless, Transparent Background
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 22.dp, vertical = 6.dp)
-            .testTag("pixel_at_a_glance_bar")
+    Surface(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("pixel_at_a_glance_bar"),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
     ) {
-        // Line 1: Date & Real Live Weather
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = listOf(formattedDate, solarLabel.takeIf { it.isNotBlank() }).filterNotNull().joinToString(" · "),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
-                    letterSpacing = (-0.2).sp
-                ),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            // Line 1: Date & Real Live Weather
             Row(
-                modifier = Modifier
-                    .clickable(onClick = if (hasWeather) onWeatherClick else onChooseCityClick)
-                    .padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (hasWeather) {
-                    Icon(
-                        imageVector = weatherIcon,
-                        contentDescription = weather.conditionText,
-                        tint = weatherTint,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = "${weather.temperature}°C",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground,
+                        text = formattedDate,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
-                        softWrap = false
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.AddLocation,
-                        contentDescription = "Elegir ciudad",
-                        tint = GoogleBlue,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Elegir ciudad",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 13.sp
-                        ),
-                        color = GoogleBlue,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        // Line 2: rotating contextual chips (calendar / task / alarm /
-        // battery / steps) — the Pixel-style glance, minus the web.
-        AnimatedContent(
-            targetState = alertIndex,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "PixelAtAGlanceTransition"
-        ) { index ->
-            val chip = chips.getOrNull(index) ?: chips.firstOrNull()
-            if (chip != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(if (chip.onClick != null) Modifier.clickable(onClick = chip.onClick) else Modifier),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = chip.icon,
-                        contentDescription = null,
-                        tint = chip.tint,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(7.dp))
-                    Text(
-                        text = chip.text,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (solarLabel.isNotBlank()) {
+                        Text(solarLabel, style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .clickable(onClick = if (hasWeather) onWeatherClick else onChooseCityClick)
+                        .heightIn(min = 48.dp).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (hasWeather) {
+                        Icon(
+                            imageVector = weatherIcon,
+                            contentDescription = weatherDescription,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "${weather.temperature}°C",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.AddLocation,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Elegir ciudad",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp
+                            ),
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+
+            if (chips.isNotEmpty()) Spacer(modifier = Modifier.height(6.dp))
+
+            // Line 2: rotating contextual chips (calendar / task / alarm /
+            // battery / steps) — the Pixel-style glance, minus the web.
+            AnimatedContent(
+                targetState = alertIndex,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "PixelAtAGlanceTransition"
+            ) { index ->
+                val chip = chips.getOrNull(index) ?: chips.firstOrNull()
+                if (chip != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (chip.onClick != null) Modifier.clickable(onClick = chip.onClick) else Modifier),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = chip.icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(7.dp))
+                        Text(
+                            text = chip.text,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
