@@ -5,6 +5,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -386,22 +389,13 @@ fun GlassBottomBar(
 ) {
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = Color.Transparent,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 1f),
         border = androidx.compose.foundation.BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.44f)),
         shadowElevation = 6.dp,
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)
-                        )
-                    )
-                )
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.selectableGroup().padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -434,7 +428,7 @@ fun GlassBottomBar(
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .clip(RoundedCornerShape(22.dp))
-                        .clickable { onTabSelected(index) }
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onTabSelected(index) })
                         .padding(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     Box(
@@ -446,7 +440,7 @@ fun GlassBottomBar(
                     ) {
                         Icon(
                             imageVector = tab.icon,
-                            contentDescription = tab.label,
+                            contentDescription = null,
                             tint = contentColor,
                             modifier = Modifier.size(21.dp)
                         )

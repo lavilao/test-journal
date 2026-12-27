@@ -39,7 +39,7 @@ val DarkAmberNode = Color(0xFFF59E0B)
 // ---------------------------------------------------------------
 
 // Warm Stone Paper & Editorial Terracotta (high contrast, clean matte surfaces)
-val NowBriefPrimaryLight = Color(0xFFD0602E)
+val NowBriefPrimaryLight = Color(0xFFB64B22)
 val NowBriefOnPrimaryLight = Color(0xFFFFFFFF)
 val NowBriefPrimaryContainerLight = Color(0xFFF3EFEA)
 val NowBriefBackgroundLight = Color(0xFFFBFAF8)

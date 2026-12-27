@@ -933,7 +933,7 @@ fun EntryEditScreen(
                         bodyFieldValue = next
                         body = next.text
                     },
-                    placeholder = "Escribe aquí… Usa / para insertar bloques.",
+                    placeholder = "Escribe aquí…",
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("entry_body_input")
