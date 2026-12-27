@@ -23,7 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -329,15 +329,8 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                 }
             }
             is AppScreen.Main -> {
-                val homeTab = MainNavTab.INICIO
-                if (
-                    currentTab == MainNavTab.SETTINGS ||
-                    currentTab == MainNavTab.GRAPH ||
-                    currentTab == MainNavTab.ENTITIES
-                ) {
-                    BackHandler {
-                        viewModel.selectTab(homeTab)
-                    }
+                BackHandler(enabled = currentTab != MainNavTab.INICIO) {
+                    viewModel.selectTab(currentTab.parentTab())
                 }
             }
         }
@@ -372,16 +365,23 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                                     onNavigateToNewEntry = { screenState = AppScreen.Edit(null) },
                                     onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
                                     onOpenLens = { screenState = AppScreen.Lens },
-                                    onOpenAssistant = { screenState = AppScreen.Assistant },
-                                    onOpenRoutines = { screenState = AppScreen.Routines }
+                                    onOpenAssistant = { screenState = AppScreen.Assistant }
                                 )
                                 MainNavTab.BUSCAR -> GoogleUniversalSearchScreen(
                                     viewModel = viewModel,
                                     onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
                                     onOpenVoiceModal = { screenState = AppScreen.Assistant }
                                 )
+                                MainNavTab.EXPLORAR -> NewsBrowserScreen(
+                                    viewModel = viewModel,
+                                    onGraph = { viewModel.selectTab(MainNavTab.GRAPH) },
+                                    onEntities = { viewModel.selectTab(MainNavTab.ENTITIES) },
+                                    onNavigateToDetail = { screenState = AppScreen.Detail(it) }
+                                )
                                 MainNavTab.NOTIFICACIONES -> GoogleNotificationsScreen(
-                                    viewModel = viewModel
+                                    viewModel = viewModel,
+                                    onActivity = { viewModel.selectTab(MainNavTab.ACTIVIDAD) },
+                                    onRoutines = { screenState = AppScreen.Routines }
                                 )
                                 MainNavTab.ACTIVIDAD -> GoogleActivityScreen(
                                     viewModel = viewModel,
@@ -470,7 +470,7 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                 }
 
                 // Floating NowBrief liquid-glass capsule dock across all Main tabs
-                if (screenState is AppScreen.Main) {
+                if (screenState is AppScreen.Main && currentTab != MainNavTab.BUSCAR) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -492,7 +492,6 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
 
 /**
  * NowBrief floating liquid-glass capsule navigation bar, centered.
- * Four destinations: Inicio / Buscar / Tareas / Actividad.
  */
 @Composable
 private fun NowBriefGlassNavBar(
@@ -500,24 +499,15 @@ private fun NowBriefGlassNavBar(
     onSelect: (MainNavTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tabs = listOf(
-        GlassTab(label = "Inicio", icon = Icons.Default.Home),
-        GlassTab(label = "Buscar", icon = Icons.Default.Search),
-        GlassTab(label = "Tareas", icon = Icons.Default.Notifications),
-        GlassTab(label = "Actividad", icon = Icons.Default.History)
-    )
-    val selected = when (currentTab) {
-        MainNavTab.INICIO, MainNavTab.SETTINGS -> 0
-        MainNavTab.BUSCAR -> 1
-        MainNavTab.NOTIFICACIONES -> 2
-        MainNavTab.ACTIVIDAD, MainNavTab.GRAPH, MainNavTab.ENTITIES -> 3
+    val tabs = dockTabs.map { tab ->
+        when (tab) {
+            MainNavTab.INICIO -> GlassTab(label = "Notas", icon = Icons.Default.Home)
+            MainNavTab.NOTIFICACIONES -> GlassTab(label = "Hoy", icon = Icons.Default.Notifications)
+            MainNavTab.EXPLORAR -> GlassTab(label = "Explorar", icon = Icons.Default.Explore)
+            else -> error("Missing dock icon for $tab")
+        }
     }
-    val tabTargets = listOf(
-        MainNavTab.INICIO,
-        MainNavTab.BUSCAR,
-        MainNavTab.NOTIFICACIONES,
-        MainNavTab.ACTIVIDAD
-    )
+    val selected = dockTabs.indexOf(if (currentTab in dockTabs) currentTab else currentTab.parentTab())
 
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -526,7 +516,7 @@ private fun NowBriefGlassNavBar(
         GlassBottomBar(
             tabs = tabs,
             selectedTabIndex = selected,
-            onTabSelected = { index -> onSelect(tabTargets[index]) }
+            onTabSelected = { index -> onSelect(dockTabs[index]) }
         )
     }
 }

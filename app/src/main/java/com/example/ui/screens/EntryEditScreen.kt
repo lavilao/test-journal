@@ -457,7 +457,7 @@ fun EntryEditScreen(
     // Transparent scaffold: the ambient sky reads through the reader/editor.
     // The translucent theme surface on each bar keeps the chrome legible.
     Scaffold(
-        containerColor = Color.Transparent,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.91f),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Surface(
@@ -834,50 +834,6 @@ fun EntryEditScreen(
             ) {
                 Spacer(modifier = Modifier.height(if (coverColor != null) 10.dp else 14.dp))
 
-                // Page Emoji + Quick Customization actions
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { showEmojiPickerDialog = true }
-                                .testTag("page_emoji_btn")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(text = iconEmoji, fontSize = 24.sp)
-                            }
-                        }
-                        if (coverColor == null) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            TextButton(
-                                onClick = { showCoverPickerDialog = true },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                modifier = Modifier.height(32.dp)
-                            ) {
-                                Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(14.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Portada", style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
-
-                    val weatherContext = realWeather.temperature?.let { " · $it°" }.orEmpty()
-                    Text(
-                        text = dateFormat.format(Date()) + weatherContext,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
                 val suggestedTitle = remember(title, body) {
                     if (title.isBlank() && body.trim().length >= 35) {
                         com.example.semantic.LocalTextIntelligence.suggestTitleIfBlank(body)
@@ -933,11 +889,11 @@ fun EntryEditScreen(
                         Box(modifier = Modifier.fillMaxWidth()) {
                             if (title.isEmpty()) {
                                 Text(
-                                    text = "Página sin título",
+                                    text = "Título",
                                     style = MaterialTheme.typography.headlineMedium.copy(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 26.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 )
                             }
@@ -951,177 +907,214 @@ fun EntryEditScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Notion Compact Inline Properties Block
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        // Row 1: Estado & Prioridad
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Estado",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(72.dp)
-                            )
-                            Box {
-                                PropertyPill(
-                                    text = status,
-                                    accent = statusColorFor(status),
-                                    onClick = { showStatusMenu = true }
-                                )
-                                DropdownMenu(
-                                    expanded = showStatusMenu,
-                                    onDismissRequest = { showStatusMenu = false }
-                                ) {
-                                    WORKSPACE_STATUS_OPTIONS.forEach { opt ->
-                                        DropdownMenuItem(
-                                            text = { Text(opt) },
-                                            onClick = {
-                                                status = opt
-                                                showStatusMenu = false
-                                            }
-                                        )
-                                    }
+                // Distraction-free Live Markdown Editor
+                LiveMarkdownEditor(
+                    value = body,
+                    onValueChange = { body = it },
+                    showToolbar = false,
+                    externalFieldValue = bodyFieldValue,
+                    onTextFieldValueChange = { next ->
+                        bodyFieldValue = next
+                        body = next.text
+                    },
+                    placeholder = "Escribe aquí… Usa / para insertar bloques.",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("entry_body_input")
+                )
+
+                TextButton(onClick = { showDetails = !showDetails }) {
+                    Text(if (showDetails) "Ocultar propiedades" else "Propiedades")
+                    Icon(if (showDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+                }
+                if (showDetails) {
+                    // Page Emoji + Quick Customization actions
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { showEmojiPickerDialog = true }
+                                    .testTag("page_emoji_btn")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(text = iconEmoji, fontSize = 24.sp)
                                 }
                             }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Text(
-                                text = "Prioridad",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(64.dp)
-                            )
-                            Box {
-                                PropertyPill(
-                                    text = priority,
-                                    accent = if (priority == "Alta") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                                    onClick = { showPriorityMenu = true }
-                                )
-                                DropdownMenu(
-                                    expanded = showPriorityMenu,
-                                    onDismissRequest = { showPriorityMenu = false }
+                            if (coverColor == null) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                TextButton(
+                                    onClick = { showCoverPickerDialog = true },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.height(32.dp)
                                 ) {
-                                    WORKSPACE_PRIORITY_OPTIONS.forEach { opt ->
-                                        DropdownMenuItem(
-                                            text = { Text(opt) },
-                                            onClick = {
-                                                priority = opt
-                                                showPriorityMenu = false
-                                            }
-                                        )
-                                    }
+                                    Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Portada", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
 
-                        // Row 2: Carpeta padre
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { showParentPickerDialog = true }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Ubicación",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(72.dp)
-                            )
-                            Icon(
-                                Icons.Default.FolderOpen,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = parentEntry?.let { "${it.iconEmoji} ${it.title}" } ?: "Espacio de trabajo (raíz)",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        val weatherContext = realWeather.temperature?.let { " · $it°" }.orEmpty()
+                        Text(
+                            text = dateFormat.format(Date()) + weatherContext,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
-                        // Row 3: Etiquetas inline + More properties toggle
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Notion Compact Inline Properties Block
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f),
+                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            // Row 1: Estado & Prioridad
                             Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .horizontalScroll(rememberScrollState()),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    .fillMaxWidth()
+                                    .padding(vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Etiquetas",
+                                    text = "Estado",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.width(67.dp)
+                                    modifier = Modifier.width(72.dp)
                                 )
-                                if (tagsList.isEmpty()) {
-                                    Text(
-                                        text = "+ Añadir",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.clickable { showDetails = true }
+                                Box {
+                                    PropertyPill(
+                                        text = status,
+                                        accent = statusColorFor(status),
+                                        onClick = { showStatusMenu = true }
                                     )
-                                } else {
-                                    tagsList.forEach { tag ->
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                        ) {
-                                            Text(
-                                                text = "#$tag",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    DropdownMenu(
+                                        expanded = showStatusMenu,
+                                        onDismissRequest = { showStatusMenu = false }
+                                    ) {
+                                        WORKSPACE_STATUS_OPTIONS.forEach { opt ->
+                                            DropdownMenuItem(
+                                                text = { Text(opt) },
+                                                onClick = {
+                                                    status = opt
+                                                    showStatusMenu = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Text(
+                                    text = "Prioridad",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.width(64.dp)
+                                )
+                                Box {
+                                    PropertyPill(
+                                        text = priority,
+                                        accent = if (priority == "Alta") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                        onClick = { showPriorityMenu = true }
+                                    )
+                                    DropdownMenu(
+                                        expanded = showPriorityMenu,
+                                        onDismissRequest = { showPriorityMenu = false }
+                                    ) {
+                                        WORKSPACE_PRIORITY_OPTIONS.forEach { opt ->
+                                            DropdownMenuItem(
+                                                text = { Text(opt) },
+                                                onClick = {
+                                                    priority = opt
+                                                    showPriorityMenu = false
+                                                }
                                             )
                                         }
                                     }
                                 }
                             }
 
+                            // Row 2: Carpeta padre
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
+                                    .fillMaxWidth()
                                     .clip(RoundedCornerShape(6.dp))
-                                    .clickable { showDetails = !showDetails }
-                                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                                    .clickable { showParentPickerDialog = true }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = if (showDetails) "Menos" else "Propiedades",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = "Ubicación",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.width(72.dp)
                                 )
                                 Icon(
-                                    if (showDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    Icons.Default.FolderOpen,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = parentEntry?.let { "${it.iconEmoji} ${it.title}" } ?: "Espacio de trabajo (raíz)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                        }
 
-                        // Expanded properties (Mood, Tag input, Contacts, Internal Sections)
-                        AnimatedVisibility(visible = showDetails) {
+                            // Row 3: Etiquetas inline + More properties toggle
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .horizontalScroll(rememberScrollState()),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        text = "Etiquetas",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.width(67.dp)
+                                    )
+                                    if (tagsList.isNotEmpty()) {
+                                        tagsList.forEach { tag ->
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                            ) {
+                                                Text(
+                                                    text = "#$tag",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Expanded properties (Mood, Tag input, Contacts, Internal Sections)
                             Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f))
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -1336,25 +1329,10 @@ fun EntryEditScreen(
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Distraction-free Live Markdown Editor
-                LiveMarkdownEditor(
-                    value = body,
-                    onValueChange = { body = it },
-                    showToolbar = false,
-                    externalFieldValue = bodyFieldValue,
-                    onTextFieldValueChange = { next ->
-                        bodyFieldValue = next
-                        body = next.text
-                    },
-                    placeholder = "Escribe libremente o teclea «/» para insertar títulos, tareas, callouts o enlazar [[otra página]]…",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("entry_body_input")
-                )
 
                 // Voice recording bar
                 if (isRecording) {

@@ -92,3 +92,11 @@ fun ambientWeightFor(screen: AppScreen, currentTab: MainNavTab): AmbientWeight =
     is AppScreen.Detail, AppScreen.Assistant,
     AppScreen.VoiceSettings, AppScreen.Routines, AppScreen.News -> AmbientWeight.SUBTLE
 }
+
+internal val dockTabs = listOf(MainNavTab.INICIO, MainNavTab.NOTIFICACIONES, MainNavTab.EXPLORAR)
+
+internal fun MainNavTab.parentTab(): MainNavTab = when (this) {
+    MainNavTab.ACTIVIDAD -> MainNavTab.NOTIFICACIONES
+    MainNavTab.GRAPH, MainNavTab.ENTITIES -> MainNavTab.EXPLORAR
+    else -> MainNavTab.INICIO
+}

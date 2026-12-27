@@ -60,11 +60,9 @@ enum class StorypadNoteType(
     val icon: ImageVector,
     val color: Color
 ) {
-    TEXT("Text Note", "Classic markdown reflection", Icons.Default.Edit, ForestPrimary),
-    AUDIO("Voice Note", "Voice journal with speech-to-text", Icons.Default.Mic, TerracottaAccent),
-    IMAGE("Photo Note", "Visual memory with scene & face detection", Icons.Default.PhotoCamera, Color(0xFF2D6A4F)),
-    TEMPLATE("Guided Template", "Structured prompts & gratitude", Icons.Default.DashboardCustomize, AmberNode),
-    QUICK("Quick Thought", "Fleeting thought & rapid capture", Icons.Default.FlashOn, Color(0xFF7B2CBF))
+    TEXT("Nota", "Escribir", Icons.Default.Edit, ForestPrimary),
+    AUDIO("Voz", "Grabar y transcribir", Icons.Default.Mic, TerracottaAccent),
+    IMAGE("Foto", "Cámara o galería", Icons.Default.PhotoCamera, Color(0xFF2D6A4F))
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -114,7 +112,7 @@ fun StorypadNewNoteFab(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = currentType.icon,
-                    contentDescription = "Nueva nota ${currentType.title}. Mantén pulsado para cambiar el tipo",
+                    contentDescription = "Crear · ${currentType.title}. Mantén pulsado para cambiar el tipo",
                     tint = Color.White,
                     modifier = Modifier.size(28.dp)
                 )
@@ -134,12 +132,12 @@ fun StorypadNewNoteFab(
                     .testTag("storypad_note_type_menu")
             ) {
                 Text(
-                    text = "Create New Memory",
+                    text = "Nueva nota",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Select note type. Your choice will become the default on the FAB.",
+                    text = "Tu elección será el acceso rápido para la próxima nota.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -66,9 +66,9 @@ fun GoogleMemoryCard(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
-                GoogleBlue.copy(alpha = 0.08f)
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 1f)
             } else {
-                MaterialTheme.colorScheme.surface
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
             }
         ),
         border = if (selected) BorderStroke(2.dp, GoogleBlue) else null,

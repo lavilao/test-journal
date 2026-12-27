@@ -76,7 +76,9 @@ import java.util.Locale
 
 @Composable
 fun GoogleNotificationsScreen(
-    viewModel: JournalViewModel
+    viewModel: JournalViewModel,
+    onActivity: () -> Unit,
+    onRoutines: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -107,8 +109,8 @@ fun GoogleNotificationsScreen(
             .testTag("google_notifications_screen")
     ) {
         GlassTopBar(
-            title = "Agenda y Tareas",
-            subtitle = "Calendario del sistema y recordatorios",
+            title = "Hoy",
+            subtitle = "Agenda y tareas",
             actions = {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
@@ -151,6 +153,12 @@ fun GoogleNotificationsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = onRoutines) { Text("Resumen y rutinas") }
+                    TextButton(onClick = onActivity) { Text("Actividad") }
+                }
+            }
             // Android System Calendar Events Section
             item {
                 Row(

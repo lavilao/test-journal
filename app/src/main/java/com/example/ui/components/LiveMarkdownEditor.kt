@@ -639,7 +639,7 @@ fun LiveMarkdownEditor(
                     if (activeFieldValue.text.isEmpty()) {
                         Text(
                             text = placeholder,
-                            style = textStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f))
+                            style = textStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
                         )
                     }
                     innerTextField()

@@ -80,6 +80,7 @@ enum class MainNavTab {
     INICIO,
     BUSCAR,
     NOTIFICACIONES,
+    EXPLORAR,
     ACTIVIDAD,
     GRAPH,
     ENTITIES,

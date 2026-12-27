@@ -22,7 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -92,6 +95,8 @@ fun GoogleUniversalSearchScreen(
     onOpenVoiceModal: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { searchFocus.requestFocus() }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(UniversalSearchTab.TODO) }
 
@@ -187,13 +192,9 @@ fun GoogleUniversalSearchScreen(
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Buscar",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        IconButton(onClick = { viewModel.selectTab(com.example.viewmodel.MainNavTab.INICIO) }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                        }
                         BasicTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
@@ -217,6 +218,7 @@ fun GoogleUniversalSearchScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
+                                .focusRequester(searchFocus)
                                 .testTag("universal_search_input")
                         )
                         if (searchQuery.isNotEmpty()) {
@@ -269,7 +271,7 @@ fun GoogleUniversalSearchScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 14.dp,
-                bottom = navBottom + 120.dp
+                bottom = navBottom + 20.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

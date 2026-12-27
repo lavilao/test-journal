@@ -30,7 +30,7 @@ class HeaderScrimTest {
             val scrim = headerScrim(darkTheme = false, darkSky = darkSky)
             assertTrue(
                 "light theme must use a light wash (darkSky=$darkSky)",
-                luminance(scrim.color) > 0.8
+                luminance(scrim.color.toInt()) > 0.8
             )
         }
     }
@@ -39,7 +39,7 @@ class HeaderScrimTest {
     fun `dark theme washes the header dark so light ink stays readable`() {
         listOf(true, false).forEach { darkSky ->
             val scrim = headerScrim(darkTheme = true, darkSky = darkSky)
-            assertTrue(luminance(scrim.color) < 0.05)
+            assertTrue(luminance(scrim.color.toInt()) < 0.05)
         }
     }
 

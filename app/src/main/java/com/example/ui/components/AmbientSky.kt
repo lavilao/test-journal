@@ -72,7 +72,7 @@ fun AmbientSkyHost(
         label = "ambientSkyAlpha"
     )
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.surface.copy(alpha = 1f))) {
         when (surfaceMode) {
             SunCycle.AppSurfaceMode.STATIC_NOTION -> StaticNotionWorkspaceBackdrop()
             SunCycle.AppSurfaceMode.CLASSIC_AURORA -> {

@@ -65,7 +65,9 @@ import kotlinx.coroutines.launch
 fun NewsBrowserScreen(
     viewModel: JournalViewModel,
     @Suppress("UNUSED_PARAMETER") isSamsungMode: Boolean = true,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    onGraph: (() -> Unit)? = null,
+    onEntities: (() -> Unit)? = null,
     onNavigateToDetail: (Long) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -90,12 +92,12 @@ fun NewsBrowserScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "Noticias",
+                        if (onBack == null) "Explorar" else "Noticias",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    if (onBack != null) IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                     }
                 },
@@ -131,6 +133,14 @@ fun NewsBrowserScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            if (onGraph != null && onEntities != null) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    androidx.compose.material3.TextButton(onClick = onGraph) { Text("Conexiones") }
+                    androidx.compose.material3.TextButton(onClick = onEntities) { Text("Entidades") }
+                }
+                Text("Noticias", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface)
+            }
             if (rssSources.size > 1) {
                 Row(
                     modifier = Modifier
@@ -265,7 +275,7 @@ fun NewsBrowserScreen(
                             start = 16.dp,
                             end = 16.dp,
                             top = 8.dp,
-                            bottom = navBottom + 24.dp
+                            bottom = navBottom + if (onBack == null) 120.dp else 24.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
