@@ -48,6 +48,34 @@ class NotionWorkspaceTest {
     }
 
     @Test
+    fun fullEditPreservesHistoryAndUnlinksOnlyRemovedTags() = runBlocking {
+        val repo = JournalRepository(context, db, semanticProcessingEnabled = false)
+        val original = JournalEntry(
+            title = "Original", body = "Texto", createdAt = 123L, journalDate = 456L,
+            location = "Madrid", dueDate = 789L, language = "fr", isFavorite = true,
+            isArchived = true, sortOrder = 8
+        )
+        val id = repo.saveEntry(original, listOf("Casa", "Trabajo"))
+        val other = repo.saveEntry(original.copy(title = "Otra"), listOf("Trabajo"))
+        repo.saveEntry(
+            JournalEntry(id = id, title = "Editada", body = "Nuevo", location = "Hoy"),
+            manualTags = listOf("casa", "Viaje"), pruneMissing = true
+        )
+        val result = requireNotNull(db.journalDao().getEntryWithRelations(id))
+        assertEquals("Editada", result.entry.title)
+        assertEquals("Nuevo", result.entry.body)
+        assertEquals(original.createdAt, result.entry.createdAt)
+        assertEquals(original.journalDate, result.entry.journalDate)
+        assertEquals(original.dueDate, result.entry.dueDate)
+        assertEquals(original.language, result.entry.language)
+        assertEquals(original.location, result.entry.location)
+        assertEquals(original.sortOrder, result.entry.sortOrder)
+        assertTrue(result.entry.isFavorite && result.entry.isArchived)
+        assertEquals(setOf("casa", "viaje"), result.tags.map { it.normalizedName }.toSet())
+        assertEquals("Trabajo", db.journalDao().getTagsForEntry(other).single().name)
+    }
+
+    @Test
     fun slashCommandDetection_andReplacement_workCleanly() {
         val valAtLineStart = TextFieldValue("/tar", TextRange(4))
         val trigger = detectSlashCommandQuery(valAtLineStart)

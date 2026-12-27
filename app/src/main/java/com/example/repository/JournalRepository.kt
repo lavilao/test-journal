@@ -2,6 +2,7 @@ package com.example.repository
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.withTransaction
 import com.example.data.local.AppDatabase
 import com.example.data.model.AudioRecordItem
 import com.example.data.model.AutolinkSpan
@@ -212,92 +213,117 @@ class JournalRepository(
             persistedUris.firstOrNull() ?: entry.imageUri
         }
 
-        val entryToSave = entry.copy(
-            wordCount = wordCount,
-            contentHash = currentHash,
-            updatedAt = System.currentTimeMillis(),
-            imageUri = savedImageUri
-        )
+        val newUris = mutableListOf<Uri>()
+        val entryId = database.withTransaction {
+            // The editor only owns editable fields, not the note's history.
+            val original = if (pruneMissing && entry.id != 0L) {
+                checkNotNull(dao.getEntryById(entry.id)) { "Note no longer exists" }
+            } else null
+            val entryToSave = entry.copy(
+                createdAt = original?.createdAt ?: entry.createdAt,
+                journalDate = original?.journalDate ?: entry.journalDate,
+                isFavorite = original?.isFavorite ?: entry.isFavorite,
+                isArchived = original?.isArchived ?: entry.isArchived,
+                sortOrder = original?.sortOrder ?: entry.sortOrder,
+                language = if (original != null) original.language else entry.language,
+                dueDate = if (original != null) original.dueDate else entry.dueDate,
+                location = if (original != null) original.location else entry.location,
+                wordCount = wordCount,
+                contentHash = currentHash,
+                updatedAt = System.currentTimeMillis(),
+                imageUri = savedImageUri
+            )
 
-        val entryId = if (entryToSave.id == 0L) {
-            dao.insertEntry(entryToSave)
-        } else {
-            dao.updateEntry(entryToSave)
-            entryToSave.id
-        }
-
-        // Save pages. Sections removed in the editor are also removed from the
-        // database, otherwise they reappeared on the next open and broke the
-        // stored pageIndex ordering.
-        if (pruneMissing) {
-            val keptPageIds = pages.mapNotNull { p -> p.id.takeIf { it != 0L } }.toSet()
-            dao.getPagesForEntrySnapshot(entryId)
-                .filter { it.id !in keptPageIds }
-                .forEach { dao.deletePageById(it.id) }
-        }
-        pages.forEachIndexed { idx, page ->
-            val pHash = MindForgerSemanticEngine.computeContentHash(page.title, page.body)
-            val pageToSave = page.copy(entryId = entryId, pageIndex = idx, contentHash = pHash, updatedAt = System.currentTimeMillis())
-            if (pageToSave.id == 0L) {
-                dao.insertPage(pageToSave)
+            val entryId = if (entryToSave.id == 0L) {
+                dao.insertEntry(entryToSave)
             } else {
-                dao.updatePage(pageToSave)
+                dao.updateEntry(entryToSave)
+                entryToSave.id
             }
-        }
 
-        // Save pending or edited audio recordings, and delete the removed ones.
-        if (pruneMissing) {
-            val keptAudioIds = audioRecords.mapNotNull { a -> a.id.takeIf { it != 0L } }.toSet()
-            dao.getAudioRecordsForEntrySnapshot(entryId)
-                .filter { it.id !in keptAudioIds }
-                .forEach { dao.deleteAudioRecordById(it.id) }
-        }
-        audioRecords.forEach { audio ->
-            if (audio.id == 0L) {
-                dao.insertAudioRecord(audio.copy(entryId = entryId))
-            } else {
-                dao.updateAudioRecord(audio.copy(entryId = entryId))
+            // Save pages. Sections removed in the editor are also removed from the
+            // database, otherwise they reappeared on the next open and broke the
+            // stored pageIndex ordering.
+            if (pruneMissing) {
+                val keptPageIds = pages.mapNotNull { p -> p.id.takeIf { it != 0L } }.toSet()
+                dao.getPagesForEntrySnapshot(entryId)
+                    .filter { it.id !in keptPageIds }
+                    .forEach { dao.deletePageById(it.id) }
             }
-        }
-
-        // Insert manual tags
-        manualTags.forEach { tagName ->
-            val norm = tagName.trim().lowercase(Locale.ROOT)
-            if (norm.isNotBlank()) {
-                val existingTag = dao.getTagByNormalized(norm)
-                val tagId = existingTag?.id ?: dao.insertTag(
-                    Tag(name = tagName.trim(), normalizedName = norm, source = "MANUAL", confidence = 1.0f)
-                )
-                dao.insertEntryTagCrossRef(EntryTagCrossRef(entryId = entryId, tagId = tagId, source = "MANUAL"))
-            }
-        }
-
-        // ------------------------------------------------------------------
-        // v1.6 media SYNC: the entry's photo set is exactly the requested
-        // set — no more duplicate rows on every re-save (the old code
-        // INSERTED a new MediaItem for attachedImageUri on each save), and
-        // photos attached later (detail screen / share intake) are no
-        // longer orphaned: they are now part of the synced set.
-        // ------------------------------------------------------------------
-        if (pruneMissing || requestedUris.isNotEmpty()) {
-            val existing = dao.getMediaListForEntry(entryId)
-            val existingByUri = existing.associateBy { it.uri }
-            existing.filter { it.uri !in persistedUris }.forEach { dao.deleteMediaById(it.id) }
-            val newUris = mutableListOf<Uri>()
-            persistedUris.forEachIndexed { idx, uriStr ->
-                val row = existingByUri[uriStr]
-                if (row == null) {
-                    newUris.add(Uri.parse(uriStr))
-                } else if (row.sortOrder != idx) {
-                    dao.updateMediaItem(row.copy(sortOrder = idx))
+            pages.forEachIndexed { idx, page ->
+                val pHash = MindForgerSemanticEngine.computeContentHash(page.title, page.body)
+                val pageToSave = page.copy(entryId = entryId, pageIndex = idx, contentHash = pHash, updatedAt = System.currentTimeMillis())
+                if (pageToSave.id == 0L) {
+                    dao.insertPage(pageToSave)
+                } else {
+                    dao.updatePage(pageToSave)
                 }
             }
-            newUris.forEachIndexed { idx, uri ->
-                semanticScope.launch {
-                    val item = analyzeMediaCandidate(entryId, uri, caption = "", sortOrder = persistedUris.indexOf(uri.toString()))
-                    dao.insertMediaItem(item)
-                    processSemanticIntelligence(entryId)
+
+            // Save pending or edited audio recordings, and delete the removed ones.
+            if (pruneMissing) {
+                val keptAudioIds = audioRecords.mapNotNull { a -> a.id.takeIf { it != 0L } }.toSet()
+                dao.getAudioRecordsForEntrySnapshot(entryId)
+                    .filter { it.id !in keptAudioIds }
+                    .forEach { dao.deleteAudioRecordById(it.id) }
+            }
+            audioRecords.forEach { audio ->
+                if (audio.id == 0L) {
+                    dao.insertAudioRecord(audio.copy(entryId = entryId))
+                } else {
+                    dao.updateAudioRecord(audio.copy(entryId = entryId))
                 }
+            }
+
+            // Preserve the source of retained tags and unlink only removed tags.
+            val retained = if (pruneMissing) {
+                val requested = manualTags.map { it.trim().lowercase(Locale.ROOT) }.toSet()
+                val linked = dao.getTagsForEntry(entryId)
+                val removed = linked.filter { it.normalizedName !in requested }
+                removed.forEach { dao.removeTagFromEntry(entryId, it.id) }
+                if (removed.isNotEmpty()) dao.pruneOrphanTags()
+                linked.map { it.normalizedName }.toSet()
+            } else emptySet()
+            manualTags.forEach { tagName ->
+                val norm = tagName.trim().lowercase(Locale.ROOT)
+                if (norm.isNotBlank() && norm !in retained) {
+                    val existingTag = dao.getTagByNormalized(norm)
+                    val tagId = existingTag?.id ?: dao.insertTag(
+                        Tag(name = tagName.trim(), normalizedName = norm, source = "MANUAL", confidence = 1.0f)
+                    )
+                    dao.insertEntryTagCrossRef(EntryTagCrossRef(entryId = entryId, tagId = tagId, source = "MANUAL"))
+                }
+            }
+
+            // ------------------------------------------------------------------
+            // v1.6 media SYNC: the entry's photo set is exactly the requested
+            // set — no more duplicate rows on every re-save (the old code
+            // INSERTED a new MediaItem for attachedImageUri on each save), and
+            // photos attached later (detail screen / share intake) are no
+            // longer orphaned: they are now part of the synced set.
+            // ------------------------------------------------------------------
+            if (pruneMissing || requestedUris.isNotEmpty()) {
+                val existing = dao.getMediaListForEntry(entryId)
+                val existingByUri = existing.associateBy { it.uri }
+                existing.filter { it.uri !in persistedUris }.forEach { dao.deleteMediaById(it.id) }
+                persistedUris.forEachIndexed { idx, uriStr ->
+                    val row = existingByUri[uriStr]
+                    if (row == null) {
+                        newUris.add(Uri.parse(uriStr))
+                    } else if (row.sortOrder != idx) {
+                        dao.updateMediaItem(row.copy(sortOrder = idx))
+                    }
+                }
+            }
+            entryId
+        }
+
+        // Only start analysis after the transaction commits.
+        newUris.forEach { uri ->
+            semanticScope.launch {
+                val item = analyzeMediaCandidate(entryId, uri, caption = "", sortOrder = persistedUris.indexOf(uri.toString()))
+                dao.insertMediaItem(item)
+                processSemanticIntelligence(entryId)
             }
         }
 
