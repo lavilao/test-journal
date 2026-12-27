@@ -119,7 +119,10 @@ data class TranslationUiState(
     val isModelDownloaded: Boolean = false
 )
 
-class JournalViewModel(application: Application) : AndroidViewModel(application) {
+class JournalViewModel(
+    application: Application,
+    private val savedState: androidx.lifecycle.SavedStateHandle
+) : AndroidViewModel(application) {
 
     val repository = JournalRepository(application)
 
@@ -142,7 +145,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     val liveRecordingTranscript: StateFlow<String> = voiceManager.liveTranscript
     val partialTranscript: StateFlow<String> = voiceManager.partialTranscript
 
-    val currentTab = MutableStateFlow(MainNavTab.INICIO)
+    val currentTab = savedState.getStateFlow("mainTab", MainNavTab.INICIO)
 
     val entries: StateFlow<List<EntryWithRelations>> = repository.allEntriesWithRelations
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -784,7 +787,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun selectTab(tab: MainNavTab) {
-        currentTab.value = tab
+        savedState["mainTab"] = tab
         if (tab == MainNavTab.GRAPH) {
             refreshGraph()
         }

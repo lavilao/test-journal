@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -96,9 +97,11 @@ fun GoogleUniversalSearchScreen(
 ) {
     val context = LocalContext.current
     val searchFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { searchFocus.requestFocus() }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedTab by remember { mutableStateOf(UniversalSearchTab.TODO) }
+    LaunchedEffect(Unit) {
+        if (searchQuery.isEmpty()) searchFocus.requestFocus()
+    }
+    var selectedTab by rememberSaveable { mutableStateOf(UniversalSearchTab.TODO) }
 
     val entries by viewModel.entries.collectAsState()
     val rssArticles by viewModel.rssArticles.collectAsState()
@@ -162,6 +165,7 @@ fun GoogleUniversalSearchScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .testTag("universal_search_screen")
     ) {
         // Frosted Glass Search Header Bar extending cleanly beneath status bar.
@@ -284,12 +288,12 @@ fun GoogleUniversalSearchScreen(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "Búsqueda universal y multimodal",
+                                text = "Busca en tu dispositivo",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Encuentra contactos, archivos del teléfono, noticias y notas por significado — incluido texto dentro de fotos (OCR), objetos detectados por Mirage y notas de voz.",
+                                text = "Escribe una palabra o una frase para encontrar notas, contactos, archivos y noticias. Usa los filtros para acotar los resultados.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

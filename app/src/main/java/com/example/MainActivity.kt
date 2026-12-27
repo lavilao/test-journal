@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -201,14 +202,8 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
         }
     }
 
-    // After a process-death restore, put the saved tab back into the
-    // ViewModel so the Main screen renders what the user was seeing.
-    LaunchedEffect(Unit) {
-        val saved = screenState
-        if (saved is AppScreen.Main && saved.tab != viewModel.currentTab.value) {
-            viewModel.selectTab(saved.tab)
-        }
-    }
+    // Keep scroll position and search filters when a detail screen replaces a tab.
+    val tabState = rememberSaveableStateHolder()
 
     // Voice commands arriving from the hotword notification or the
     // system-assistant gesture open the local assistant with the utterance.
@@ -352,60 +347,63 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
             ) {
                 AnimatedContent(
                     targetState = screenState,
+                    contentKey = { if (it is AppScreen.Main) "main" else it },
                     transitionSpec = { fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(140)) },
                     label = "ScreenTransition"
                 ) { targetScreen ->
                     when (targetScreen) {
                         is AppScreen.Main -> {
-                            when (currentTab) {
-                                // The notes screen is the app home: no desk
-                                // or brief in front of it any more.
-                                MainNavTab.INICIO -> TimelineScreen(
-                                    viewModel = viewModel,
-                                    onNavigateToNewEntry = { screenState = AppScreen.Edit(null) },
-                                    onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
-                                    onOpenLens = { screenState = AppScreen.Lens },
-                                    onOpenAssistant = { screenState = AppScreen.Assistant }
-                                )
-                                MainNavTab.BUSCAR -> GoogleUniversalSearchScreen(
-                                    viewModel = viewModel,
-                                    onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
-                                    onOpenVoiceModal = { screenState = AppScreen.Assistant }
-                                )
-                                MainNavTab.EXPLORAR -> NewsBrowserScreen(
-                                    viewModel = viewModel,
-                                    onGraph = { viewModel.selectTab(MainNavTab.GRAPH) },
-                                    onEntities = { viewModel.selectTab(MainNavTab.ENTITIES) },
-                                    onNavigateToDetail = { screenState = AppScreen.Detail(it) }
-                                )
-                                MainNavTab.NOTIFICACIONES -> GoogleNotificationsScreen(
-                                    viewModel = viewModel,
-                                    onActivity = { viewModel.selectTab(MainNavTab.ACTIVIDAD) },
-                                    onRoutines = { screenState = AppScreen.Routines }
-                                )
-                                MainNavTab.ACTIVIDAD -> GoogleActivityScreen(
-                                    viewModel = viewModel,
-                                    onNavigateToGraph = { viewModel.selectTab(MainNavTab.GRAPH) },
-                                    onOpenRoutines = { screenState = AppScreen.Routines }
-                                )
-                                MainNavTab.GRAPH -> KnowledgeGraphScreen(
-                                    viewModel = viewModel,
-                                    onNavigateToEntry = { id -> screenState = AppScreen.Detail(id) },
-                                    onNavigateToEntity = { entityId ->
-                                        viewModel.selectEntity(entityId)
-                                        viewModel.selectTab(MainNavTab.ENTITIES)
-                                    }
-                                )
-                                MainNavTab.ENTITIES -> EntityExplorerScreen(
-                                    viewModel = viewModel,
-                                    onNavigateToEntry = { id -> screenState = AppScreen.Detail(id) }
-                                )
-                                MainNavTab.SETTINGS -> SettingsAndModelsScreen(
-                                    viewModel = viewModel,
-                                    onBack = { viewModel.selectTab(MainNavTab.INICIO) },
-                                    onOpenVoiceSettings = { screenState = AppScreen.VoiceSettings },
-                                    onOpenRoutines = { screenState = AppScreen.Routines }
-                                )
+                            tabState.SaveableStateProvider(currentTab.name) {
+                                when (currentTab) {
+                                    // The notes screen is the app home: no desk
+                                    // or brief in front of it any more.
+                                    MainNavTab.INICIO -> TimelineScreen(
+                                        viewModel = viewModel,
+                                        onNavigateToNewEntry = { screenState = AppScreen.Edit(null) },
+                                        onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
+                                        onOpenLens = { screenState = AppScreen.Lens },
+                                        onOpenAssistant = { screenState = AppScreen.Assistant }
+                                    )
+                                    MainNavTab.BUSCAR -> GoogleUniversalSearchScreen(
+                                        viewModel = viewModel,
+                                        onNavigateToDetail = { id -> screenState = AppScreen.Detail(id) },
+                                        onOpenVoiceModal = { screenState = AppScreen.Assistant }
+                                    )
+                                    MainNavTab.EXPLORAR -> NewsBrowserScreen(
+                                        viewModel = viewModel,
+                                        onGraph = { viewModel.selectTab(MainNavTab.GRAPH) },
+                                        onEntities = { viewModel.selectTab(MainNavTab.ENTITIES) },
+                                        onNavigateToDetail = { screenState = AppScreen.Detail(it) }
+                                    )
+                                    MainNavTab.NOTIFICACIONES -> GoogleNotificationsScreen(
+                                        viewModel = viewModel,
+                                        onActivity = { viewModel.selectTab(MainNavTab.ACTIVIDAD) },
+                                        onRoutines = { screenState = AppScreen.Routines }
+                                    )
+                                    MainNavTab.ACTIVIDAD -> GoogleActivityScreen(
+                                        viewModel = viewModel,
+                                        onNavigateToGraph = { viewModel.selectTab(MainNavTab.GRAPH) },
+                                        onOpenRoutines = { screenState = AppScreen.Routines }
+                                    )
+                                    MainNavTab.GRAPH -> KnowledgeGraphScreen(
+                                        viewModel = viewModel,
+                                        onNavigateToEntry = { id -> screenState = AppScreen.Detail(id) },
+                                        onNavigateToEntity = { entityId ->
+                                            viewModel.selectEntity(entityId)
+                                            viewModel.selectTab(MainNavTab.ENTITIES)
+                                        }
+                                    )
+                                    MainNavTab.ENTITIES -> EntityExplorerScreen(
+                                        viewModel = viewModel,
+                                        onNavigateToEntry = { id -> screenState = AppScreen.Detail(id) }
+                                    )
+                                    MainNavTab.SETTINGS -> SettingsAndModelsScreen(
+                                        viewModel = viewModel,
+                                        onBack = { viewModel.selectTab(MainNavTab.INICIO) },
+                                        onOpenVoiceSettings = { screenState = AppScreen.VoiceSettings },
+                                        onOpenRoutines = { screenState = AppScreen.Routines }
+                                    )
+                                }
                             }
                         }
                         is AppScreen.Edit -> {
@@ -426,6 +424,7 @@ fun MnemosyneApp(viewModel: JournalViewModel) {
                                 onEdit = { id -> screenState = AppScreen.Edit(id) },
                                 onNavigateToEntity = { entityId ->
                                     viewModel.selectEntity(entityId)
+                                    viewModel.selectTab(MainNavTab.ENTITIES)
                                     screenState = AppScreen.Main(MainNavTab.ENTITIES)
                                 },
                                 onNavigateToEntry = { id -> screenState = AppScreen.Detail(id) },
