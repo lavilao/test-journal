@@ -158,7 +158,9 @@ fun EntryDetailScreen(
         viewModel.selectEntry(entryId)
     }
 
-    val itemWithRelations by viewModel.selectedEntryDetail.collectAsState()
+    val selected by viewModel.selectedEntryDetail.collectAsState()
+    val itemWithRelations = selected?.takeIf { it.entry.id == entryId }
+    val missingId by viewModel.missingEntryId.collectAsState()
     val relatedEntries by viewModel.relatedEntries.collectAsState()
     val suggestedTags by viewModel.suggestedTags.collectAsState()
     val translationState by viewModel.translationState.collectAsState()
@@ -342,9 +344,7 @@ fun EntryDetailScreen(
     val entry = itemWithRelations?.entry
 
     if (entry == null) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-        }
+        NoteLoadingState(missingId == entryId, onBack)
         return
     }
 
@@ -1800,3 +1800,17 @@ private val SPANISH_STOPWORDS = setOf(
     "también", "tambien", "the", "and", "for", "with", "this", "that", "have",
     "from", "are", "was", "were", "not", "you", "your"
 )
+
+@Composable
+internal fun NoteLoadingState(missing: Boolean, onBack: () -> Unit) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (missing) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Esta nota ya no está disponible.")
+                TextButton(onClick = onBack) { Text("Volver") }
+            }
+        } else {
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}

@@ -329,9 +329,9 @@ fun EntryEditScreen(
 
     var hasInitializedData by remember(entryId) { mutableStateOf(false) }
 
-    LaunchedEffect(existingEntryDetail) {
+    LaunchedEffect(entryId, existingEntryDetail) {
         if (!hasInitializedData && existingEntryDetail != null && (entryId != null && entryId != 0L)) {
-            existingEntryDetail?.let { item ->
+            existingEntryDetail?.takeIf { it.entry.id == entryId }?.let { item ->
                 title = item.entry.title
                 body = item.entry.body
                 bodyFieldValue = TextFieldValue(item.entry.body, TextRange(item.entry.body.length))
@@ -362,6 +362,12 @@ fun EntryEditScreen(
                 hasInitializedData = true
             }
         }
+    }
+
+    if (entryId != null && entryId != 0L && !hasInitializedData) {
+        val missingId by viewModel.missingEntryId.collectAsState()
+        NoteLoadingState(missingId == entryId, onBack)
+        return
     }
 
     fun persistEntry(onComplete: (Long) -> Unit) {

@@ -803,47 +803,52 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
         timelineFilterEntity.value = null
     }
 
+    private var entryJob: Job? = null
+    private var entityJob: Job? = null
+    private val _missingEntryId = MutableStateFlow<Long?>(null)
+    val missingEntryId = _missingEntryId.asStateFlow()
+
     fun selectEntry(id: Long) {
+        if (_selectedEntryId.value != id) clearSelectedEntry()
+        entryJob?.cancel()
         _selectedEntryId.value = id
-        viewModelScope.launch {
-            repository.getEntryWithRelations(id).collect {
-                _selectedEntryDetail.value = it
+        entryJob = viewModelScope.launch {
+            launch {
+                repository.getEntryWithRelations(id).collect {
+                    _selectedEntryDetail.value = it
+                    _missingEntryId.value = if (it == null) id else null
+                }
             }
-        }
-        viewModelScope.launch {
-            repository.getRelatedEntries(id).collect {
-                _relatedEntries.value = it
-            }
-        }
-        viewModelScope.launch {
+            launch { repository.getRelatedEntries(id).collect { _relatedEntries.value = it } }
+            launch { repository.getSuggestedTagsForEntry(id).collect { _suggestedTags.value = it } }
             _autolinks.value = repository.getAutolinksForEntry(id)
-        }
-        viewModelScope.launch {
-            repository.getSuggestedTagsForEntry(id).collect {
-                _suggestedTags.value = it
-            }
         }
     }
 
+    // A slow media or page operation must not navigate back to its source note.
+    private fun refreshIfSelected(id: Long) {
+        if (_selectedEntryId.value == id) selectEntry(id)
+    }
+
     fun selectEntity(entityId: Long) {
-        viewModelScope.launch {
-            repository.getEntityWithEntries(entityId).collect {
-                _selectedEntityDetail.value = it
-            }
-        }
-        viewModelScope.launch {
-            repository.getMediaForPerson(entityId).collect {
-                _selectedEntityMedia.value = it
-            }
+        clearSelectedEntity()
+        entityJob = viewModelScope.launch {
+            launch { repository.getEntityWithEntries(entityId).collect { _selectedEntityDetail.value = it } }
+            repository.getMediaForPerson(entityId).collect { _selectedEntityMedia.value = it }
         }
     }
 
     fun clearSelectedEntity() {
+        entityJob?.cancel()
+        entityJob = null
         _selectedEntityDetail.value = null
         _selectedEntityMedia.value = emptyList()
     }
 
     fun clearSelectedEntry() {
+        entryJob?.cancel()
+        entryJob = null
+        _missingEntryId.value = null
         _selectedEntryId.value = null
         _selectedEntryDetail.value = null
         _relatedEntries.value = emptyList()
@@ -968,7 +973,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
                     transcript = transcript,
                     status = status
                 )
-                selectEntry(entryId)
+                refreshIfSelected(entryId)
             }
         }
     }
@@ -976,7 +981,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     fun updateAudioTranscript(audioId: Long, entryId: Long, transcript: String) {
         viewModelScope.launch {
             repository.updateAudioRecordTranscript(audioId, entryId, transcript, "COMPLETED")
-            selectEntry(entryId)
+            refreshIfSelected(entryId)
         }
     }
 
@@ -991,7 +996,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     ) {
         viewModelScope.launch {
             repository.addAudioRecord(entryId, title, filePath, durationMs, transcript, status)
-            selectEntry(entryId)
+            refreshIfSelected(entryId)
             onDone()
         }
     }
@@ -1030,7 +1035,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     fun deleteAudio(audioId: Long, entryId: Long) {
         viewModelScope.launch {
             repository.deleteAudioRecord(audioId, entryId)
-            selectEntry(entryId)
+            refreshIfSelected(entryId)
         }
     }
 
@@ -1070,7 +1075,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
                     transcript = text.take(8000),
                     status = "COMPLETED"
                 )
-                selectEntry(entryId)
+                refreshIfSelected(entryId)
                 onResult("Audio creado con ${result.engine} · ${result.language}")
             } else {
                 onResult(null)
@@ -1085,14 +1090,14 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     fun addPhoto(entryId: Long, uri: Uri, caption: String = "") {
         viewModelScope.launch {
             repository.addPhotoToEntry(entryId, uri, caption)
-            selectEntry(entryId)
+            refreshIfSelected(entryId)
         }
     }
 
     fun updatePhotoCaption(mediaId: Long, caption: String, entryId: Long) {
         viewModelScope.launch {
             repository.updatePhotoCaption(mediaId, caption)
-            selectEntry(entryId)
+            refreshIfSelected(entryId)
         }
     }
 
@@ -1107,7 +1112,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     ) {
         viewModelScope.launch {
             val outcome = repository.describeMediaWithMirageDetailed(mediaId, entryId)
-            selectEntry(entryId)
+            refreshIfSelected(entryId)
             onResult(outcome.ok, outcome.errorMessage)
         }
     }
@@ -1115,7 +1120,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     fun deletePhoto(mediaId: Long, entryId: Long) {
         viewModelScope.launch {
             repository.deletePhoto(mediaId)
-            selectEntry(entryId)
+            refreshIfSelected(entryId)
         }
     }
 
@@ -1123,14 +1128,14 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     fun savePage(page: JournalPage, entryId: Long) {
         viewModelScope.launch {
             repository.savePage(page)
-            selectEntry(entryId)
+            refreshIfSelected(entryId)
         }
     }
 
     fun deletePage(pageId: Long, entryId: Long) {
         viewModelScope.launch {
             repository.deletePage(pageId, entryId)
-            selectEntry(entryId)
+            refreshIfSelected(entryId)
         }
     }
 
@@ -1147,7 +1152,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
     fun deleteEntry(entryId: Long) {
         viewModelScope.launch {
             repository.deleteEntry(entryId)
-            clearSelectedEntry()
+            if (_selectedEntryId.value == entryId) clearSelectedEntry()
             refreshGraph()
             refreshOnThisDay()
         }
