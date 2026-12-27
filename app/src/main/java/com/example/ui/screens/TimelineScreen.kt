@@ -1,14 +1,11 @@
 package com.example.ui.screens
 
-import android.Manifest
-import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,38 +25,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.DocumentScanner
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.RssFeed
-import androidx.compose.material.icons.filled.Smartphone
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +45,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,7 +53,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -89,24 +63,14 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.DeskShortcuts
-import com.example.rss.RssArticle
 import com.example.ui.components.CityPickerModal
-import com.example.ui.components.GoogleBlue
-import com.example.ui.components.GoogleGreen
-import com.example.ui.components.GoogleDiscoverCard
 import com.example.ui.components.GoogleMemoryCard
 import com.example.ui.components.GoogleSearchHubHeader
-import com.example.ui.components.RssOfflineReaderModal
 import com.example.ui.components.StorypadNewNoteFab
 import com.example.ui.components.StorypadNoteType
 import com.example.ui.components.VoiceTranscriptionModal
-import com.example.ui.theme.ForestPrimary
-import com.example.ui.theme.NowBriefNewsBlue
-import com.example.ui.theme.NowBriefVitalsGreen
 import com.example.viewmodel.JournalViewModel
 import com.example.viewmodel.MainNavTab
 import kotlinx.coroutines.delay
@@ -127,7 +91,9 @@ fun TimelineScreen(
     val scope = rememberCoroutineScope()
     val dockInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 120.dp
 
-    val entries by viewModel.entries.collectAsState()
+    val notes by viewModel.entries.collectAsState()
+    // Stable sort preserves the journal order within each group.
+    val entries = remember(notes) { notes.sortedByDescending { it.entry.isPinned } }
     val telemetry by viewModel.telemetry.collectAsState()
     val nextReminder by viewModel.nextActiveReminder.collectAsState()
     val realWeather by viewModel.realWeather.collectAsState()
@@ -140,10 +106,13 @@ fun TimelineScreen(
     var showPhotoChoiceDialog by remember { mutableStateOf(false) }
     var showCityPicker by remember { mutableStateOf(false) }
 
-    // Multi-select memories: long-press a card to start, tap to toggle,
-    // then delete them all at once.
-    var selectionMode by remember { mutableStateOf(false) }
     var selectedMemoryIds by remember { mutableStateOf(setOf<Long>()) }
+    val selectionMode = selectedMemoryIds.isNotEmpty()
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    fun toggleSelection(id: Long) {
+        selectedMemoryIds = if (id in selectedMemoryIds) selectedMemoryIds - id else selectedMemoryIds + id
+    }
 
     // One state for the feed so the capture button can step aside while the
     // user reads instead of covering a headline mid-list.
@@ -156,17 +125,26 @@ fun TimelineScreen(
     }
 
     fun exitSelection() {
-        selectionMode = false
         selectedMemoryIds = emptySet()
+        confirmDelete = false
     }
 
-    val deleteSelected: () -> Unit = {
-        val ids = selectedMemoryIds.toList()
-        if (ids.isNotEmpty()) {
-            ids.forEach { viewModel.deleteEntry(it) }
-            Toast.makeText(context, "${ids.size} memorias eliminadas", Toast.LENGTH_SHORT).show()
-            exitSelection()
-        }
+    if (confirmDelete && selectionMode) {
+        val count = selectedMemoryIds.size
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(if (count == 1) "¿Eliminar esta nota?" else "¿Eliminar $count notas?") },
+            text = { Text("Esta acción no se puede deshacer.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteEntries(selectedMemoryIds)
+                    exitSelection()
+                }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") }
+            }
+        )
     }
 
     // Calendar: ask for BOTH calendar permissions in one dialog (the old
@@ -278,56 +256,6 @@ fun TimelineScreen(
                     )
                 }
 
-                if (selectionMode) {
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = GoogleBlue.copy(alpha = 0.10f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "${selectedMemoryIds.size} seleccionadas",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = GoogleBlue,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                TextButton(onClick = {
-                                    // Long-press-free select-all / none
-                                    selectedMemoryIds =
-                                        if (selectedMemoryIds.size == entries.size) emptySet()
-                                        else entries.map { it.entry.id }.toSet()
-                                }) {
-                                    Text(
-                                        if (selectedMemoryIds.size == entries.size) "Ninguna" else "Todas",
-                                        fontSize = 12.sp
-                                    )
-                                }
-                                Button(
-                                    onClick = deleteSelected,
-                                    enabled = selectedMemoryIds.isNotEmpty(),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.error
-                                    )
-                                ) {
-                                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Borrar", fontSize = 12.sp)
-                                }
-                                IconButton(onClick = { exitSelection() }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Salir de la selección")
-                                }
-                            }
-                        }
-                    }
-                }
                 if (entries.isEmpty()) {
                     item {
                         Card(
@@ -344,16 +272,18 @@ fun TimelineScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
-                                    text = "Aún no tienes notas escritas",
+                                    text = "Tu primera nota",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Tus reflexiones, notas de voz y fotos aparecerán organizadas aquí.",
+                                    text = "Escribe una idea o mantén pulsado el botón de creación para grabar tu voz o añadir una foto.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Spacer(Modifier.height(16.dp))
+                                Button(onClick = onNavigateToNewEntry) { Text("Escribir una nota") }
                             }
                         }
                     }
@@ -362,25 +292,40 @@ fun TimelineScreen(
                         GoogleMemoryCard(
                             entryWithRelations = entryWithRel,
                             selected = selectionMode && entryWithRel.entry.id in selectedMemoryIds,
-                            onLongClick = {
-                                selectionMode = true
-                                selectedMemoryIds = setOf(entryWithRel.entry.id)
-                            },
+                            onLongClick = { toggleSelection(entryWithRel.entry.id) },
                             onClick = {
-                                if (selectionMode) {
-                                    selectedMemoryIds =
-                                        if (entryWithRel.entry.id in selectedMemoryIds) {
-                                            selectedMemoryIds - entryWithRel.entry.id
-                                        } else {
-                                            selectedMemoryIds + entryWithRel.entry.id
-                                        }
-                                    if (selectedMemoryIds.isEmpty()) selectionMode = false
-                                } else {
-                                    onNavigateToDetail(entryWithRel.entry.id)
-                                }
+                                if (selectionMode) toggleSelection(entryWithRel.entry.id)
+                                else onNavigateToDetail(entryWithRel.entry.id)
                             },
                             modifier = Modifier.padding(horizontal = 20.dp)
                         )
+                    }
+                }
+            }
+        }
+
+        // Keep selection actions reachable even deep in a long notebook.
+        if (selectionMode) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 1f),
+                shadowElevation = 6.dp,
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 92.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp)) {
+                    IconButton(onClick = ::exitSelection) {
+                        Icon(Icons.Default.Close, "Salir de la selección")
+                    }
+                    Text(selectedMemoryIds.size.toString(), style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = {
+                        selectedMemoryIds = if (selectedMemoryIds.size == entries.size) emptySet()
+                            else entries.map { it.entry.id }.toSet()
+                    }) {
+                        Text(if (selectedMemoryIds.size == entries.size) "Ninguna" else "Todas")
+                    }
+                    IconButton(onClick = { confirmDelete = true }) {
+                        Icon(Icons.Default.Delete, "Eliminar selección", tint = MaterialTheme.colorScheme.error)
                     }
                 }
             }

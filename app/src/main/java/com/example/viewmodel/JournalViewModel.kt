@@ -1161,10 +1161,13 @@ class JournalViewModel(
         }
     }
 
-    fun deleteEntry(entryId: Long) {
+    fun deleteEntry(entryId: Long) = deleteEntries(setOf(entryId))
+
+    fun deleteEntries(ids: Set<Long>) {
+        if (ids.isEmpty()) return
         viewModelScope.launch {
-            repository.deleteEntry(entryId)
-            if (_selectedEntryId.value == entryId) clearSelectedEntry()
+            repository.deleteEntries(ids)
+            if (_selectedEntryId.value in ids) clearSelectedEntry()
             refreshGraph()
             refreshOnThisDay()
         }

@@ -717,17 +717,20 @@ class JournalRepository(
         }
     }
 
-    suspend fun deleteEntry(entryId: Long) = withContext(Dispatchers.IO) {
-        dao.clearTagsForEntry(entryId)
-        dao.clearEntitiesForEntry(entryId)
-        dao.clearMentionsForEntry(entryId)
-        dao.clearSuggestedTagsForEntry(entryId)
-        dao.deleteRelationshipsForEntry(entryId)
-        dao.deleteMediaForEntry(entryId)
-        dao.deletePagesForEntry(entryId)
-        dao.deleteAudioRecordsForEntry(entryId)
-        dao.deleteEntryById(entryId)
-        // Clean up orphaned entities/concepts and tags so they don't remain when notes are deleted
+    suspend fun deleteEntry(entryId: Long) = deleteEntries(setOf(entryId))
+
+    suspend fun deleteEntries(ids: Set<Long>) = database.withTransaction {
+        ids.forEach { entryId ->
+            dao.clearTagsForEntry(entryId)
+            dao.clearEntitiesForEntry(entryId)
+            dao.clearMentionsForEntry(entryId)
+            dao.clearSuggestedTagsForEntry(entryId)
+            dao.deleteRelationshipsForEntry(entryId)
+            dao.deleteMediaForEntry(entryId)
+            dao.deletePagesForEntry(entryId)
+            dao.deleteAudioRecordsForEntry(entryId)
+            dao.deleteEntryById(entryId)
+        }
         dao.pruneOrphanEntities()
         dao.pruneOrphanTags()
     }
