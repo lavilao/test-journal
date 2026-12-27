@@ -499,14 +499,13 @@ fun EntryEditScreen(
     }
     val coverColor = remember(coverColorHex) { parseCoverHexOrNull(coverColorHex) }
 
-    // Transparent scaffold: the ambient sky reads through the reader/editor.
-    // The translucent theme surface on each bar keeps the chrome legible.
+    // Keep the sky around the chrome; use near-opaque paper under the text.
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.91f),
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 1f),
                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
             ) {
                 Row(
@@ -527,35 +526,14 @@ fun EntryEditScreen(
                         )
                     }
 
-                    // Breadcrumb path
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { showParentPickerDialog = true }
-                            .padding(horizontal = 6.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (parentEntry != null) {
-                                "${parentEntry.iconEmoji} ${parentEntry.title.ifBlank { "Padre" }} /"
-                            } else {
-                                "Espacio /"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = title.ifBlank { "Sin título" },
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = if (entryId == null || entryId == 0L) "Nueva nota" else "Editar nota",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
                     IconButton(
                         onClick = { isPinned = !isPinned },
@@ -563,7 +541,7 @@ fun EntryEditScreen(
                     ) {
                         Icon(
                             imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                            contentDescription = "Fijar página",
+                            contentDescription = if (isPinned) "Desfijar nota" else "Fijar nota",
                             tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(19.dp)
                         )
@@ -620,12 +598,12 @@ fun EntryEditScreen(
                             .testTag("save_entry_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 Icons.Default.Check,
-                                contentDescription = "Guardar",
+                                contentDescription = null,
                                 tint = if (canSave) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
@@ -635,7 +613,7 @@ fun EntryEditScreen(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (saving) "Guardando…" else "Listo",
+                                text = if (saving) "Guardando…" else "Guardar",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = if (canSave) {
                                     MaterialTheme.colorScheme.onPrimary
