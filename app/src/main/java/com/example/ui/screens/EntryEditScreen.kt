@@ -241,8 +241,10 @@ fun EntryEditScreen(
     var showPriorityMenu by remember { mutableStateOf(false) }
 
     val pages = remember { mutableStateListOf<JournalPage>() }
-    val hasContent = title.isNotBlank() || body.isNotBlank() ||
+    fun hasContent() = title.isNotBlank() || body.isNotBlank() ||
         attachedImages.isNotEmpty() || audioRecords.isNotEmpty() || pages.isNotEmpty()
+    var saving by remember(entryId) { mutableStateOf(false) }
+    val canSave = !saving && (hasContent() || isRecording)
     var showAddPageDialog by rememberSaveable { mutableStateOf(false) }
     var newPageTitle by rememberSaveable { mutableStateOf("") }
     var newPageBody by rememberSaveable { mutableStateOf("") }
@@ -370,7 +372,32 @@ fun EntryEditScreen(
         return
     }
 
+    fun finishRecording(): Boolean {
+        val voice = viewModel.voiceManager
+        val state = voice.recordingState.value
+        if (state != RecordingState.RECORDING && state != RecordingState.PAUSED) return true
+        val transcript = voice.consumeLiveTranscript()
+        val (file, duration) = voice.stopRecording()
+        if (file == null || !file.exists() || file.length() == 0L) {
+            Toast.makeText(context, "No se pudo guardar el audio. Vuelve a grabarlo.", Toast.LENGTH_LONG).show()
+            return false
+        }
+        audioRecords.add(
+            AudioRecordItem(
+                entryId = entryId ?: 0L,
+                filePath = file.absolutePath,
+                durationMs = duration,
+                transcript = transcript,
+                transcriptionStatus = if (transcript.isNotBlank()) "COMPLETED" else "RECORDED",
+                title = "Nota de voz"
+            )
+        )
+        return true
+    }
+
     fun persistEntry(onComplete: (Long) -> Unit) {
+        if (saving || !finishRecording() || !hasContent()) return
+        saving = true
         val autoContext = buildString {
             val weather = realWeather
             if (weather.temperature != null) {
@@ -399,24 +426,24 @@ fun EntryEditScreen(
             // Only prune once the existing entry was fully loaded, so a
             // fast save can never wipe sections, voice notes or photos.
             pruneMissing = entryId != null && entryId != 0L && hasInitializedData,
+            onFailure = {
+                saving = false
+                Toast.makeText(context, "No se pudo guardar la nota. Inténtalo de nuevo.", Toast.LENGTH_LONG).show()
+            },
             onComplete = onComplete
         )
     }
 
-    // Keep the system back gesture consistent with the visible back button.
-    // The Activity-level handler only changes routes, which used to silently
-    // discard text entered in the editor.
-    fun leaveEditor() {
-        if (hasContent) {
-            persistEntry { onBack() }
-        } else {
-            onBack()
-        }
+    fun saveBeforeLeaving(destination: () -> Unit) {
+        if (saving || !finishRecording()) return
+        if (hasContent()) persistEntry { destination() } else destination()
     }
 
+    fun leaveEditor() = saveBeforeLeaving(onBack)
     BackHandler(onBack = ::leaveEditor)
 
     fun triggerVoiceCapture() {
+        if (isRecording) return
         val hasPerm = ContextCompat.checkSelfPermission(
             context, Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
@@ -457,11 +484,7 @@ fun EntryEditScreen(
             "lens" -> {
                 bodyFieldValue = cleared
                 body = cleared.text
-                if (hasContent) {
-                    persistEntry { onOpenLens() }
-                } else {
-                    onOpenLens()
-                }
+                saveBeforeLeaving(onOpenLens)
                 return
             }
             else -> cleared
@@ -583,7 +606,7 @@ fun EntryEditScreen(
 
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (hasContent) {
+                        color = if (canSave) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.surfaceVariant
@@ -591,7 +614,7 @@ fun EntryEditScreen(
                         modifier = Modifier
                             .padding(end = 6.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .clickable(enabled = hasContent) {
+                            .clickable(enabled = canSave) {
                                 persistEntry(onSaved)
                             }
                             .testTag("save_entry_button")
@@ -603,7 +626,7 @@ fun EntryEditScreen(
                             Icon(
                                 Icons.Default.Check,
                                 contentDescription = "Guardar",
-                                tint = if (hasContent) {
+                                tint = if (canSave) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -612,9 +635,9 @@ fun EntryEditScreen(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Listo",
+                                text = if (saving) "Guardando…" else "Listo",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (hasContent) {
+                                color = if (canSave) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -796,11 +819,7 @@ fun EntryEditScreen(
                             photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }
                         DockIconBtn(Icons.Default.DocumentScanner, "Escanear Lens") {
-                            if (hasContent) {
-                                persistEntry { onOpenLens() }
-                            } else {
-                                onOpenLens()
-                            }
+                            saveBeforeLeaving(onOpenLens)
                         }
                     }
                 }
@@ -1360,22 +1379,7 @@ fun EntryEditScreen(
                         partialTranscript = partialTranscript,
                         onPause = { viewModel.pauseVoiceRecording() },
                         onResume = { viewModel.resumeVoiceRecording() },
-                        onStop = {
-                            val transcript = viewModel.voiceManager.consumeLiveTranscript()
-                            val (file, duration) = viewModel.voiceManager.stopRecording()
-                            if (file != null && file.exists()) {
-                                audioRecords.add(
-                                    AudioRecordItem(
-                                        entryId = entryId ?: 0L,
-                                        filePath = file.absolutePath,
-                                        durationMs = duration,
-                                        transcript = transcript,
-                                        transcriptionStatus = if (transcript.isNotBlank()) "COMPLETED" else "RECORDED",
-                                        title = "Nota de voz"
-                                    )
-                                )
-                            }
-                        }
+                        onStop = { finishRecording() }
                     )
                 }
 

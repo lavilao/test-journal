@@ -877,6 +877,7 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
         priority: String = "Normal",
         isPinned: Boolean = false,
         pruneMissing: Boolean = false,
+        onFailure: ((Exception) -> Unit)? = null,
         onComplete: (Long) -> Unit = {}
     ) {
         viewModelScope.launch {
@@ -896,15 +897,23 @@ class JournalViewModel(application: Application) : AndroidViewModel(application)
                 priority = priority,
                 isPinned = isPinned
             )
-            val savedId = repository.saveEntry(
-                entry = entry,
-                manualTags = manualTags,
-                attachedImageUri = attachedImageUri,
-                pages = pages,
-                audioRecords = audioRecords,
-                attachedImages = attachedImages,
-                pruneMissing = pruneMissing
-            )
+            val savedId = try {
+                repository.saveEntry(
+                    entry = entry,
+                    manualTags = manualTags,
+                    attachedImageUri = attachedImageUri,
+                    pages = pages,
+                    audioRecords = audioRecords,
+                    attachedImages = attachedImages,
+                    pruneMissing = pruneMissing
+                )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (onFailure == null) throw error
+                onFailure(error)
+                return@launch
+            }
             refreshGraph()
             refreshOnThisDay()
             onComplete(savedId)
