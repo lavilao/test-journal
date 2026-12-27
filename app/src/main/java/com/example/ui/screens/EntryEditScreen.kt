@@ -737,6 +737,21 @@ fun EntryEditScreen(
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        DockIconBtn(
+                            if (isRecording) Icons.Default.Stop else Icons.Default.Mic,
+                            if (isRecording) "Detener grabación" else "Nota de voz",
+                            tint = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        ) {
+                            if (isRecording) finishRecording() else triggerVoiceCapture()
+                        }
+                        DockIconBtn(Icons.Default.AddPhotoAlternate, "Adjuntar foto") {
+                            photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                        DockIconBtn(Icons.Default.DocumentScanner, "Escanear Lens") {
+                            saveBeforeLeaving(onOpenLens)
+                        }
+                        DockDivider()
+
                         // Insert "/" trigger
                         TextButton(
                             onClick = {
@@ -750,7 +765,7 @@ fun EntryEditScreen(
                                 body = nextText
                             },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                            modifier = Modifier.height(36.dp)
+                            modifier = Modifier.height(48.dp)
                         ) {
                             Text(
                                 text = "/ Bloque",
@@ -781,7 +796,7 @@ fun EntryEditScreen(
                             bodyFieldValue = applyMdBlockAction(MdBlockAction.NUMBERED, bodyFieldValue)
                             body = bodyFieldValue.text
                         }
-                        DockIconBtn(Icons.Default.Lightbulb, "Callout") {
+                        DockIconBtn(Icons.Default.Lightbulb, "Destacado") {
                             bodyFieldValue = applyMdBlockAction(MdBlockAction.CALLOUT, bodyFieldValue)
                             body = bodyFieldValue.text
                         }
@@ -808,18 +823,6 @@ fun EntryEditScreen(
                         DockIconBtn(Icons.Default.Link, "Enlace") {
                             bodyFieldValue = applyMdBlockAction(MdBlockAction.WIKILINK, bodyFieldValue)
                             body = bodyFieldValue.text
-                        }
-
-                        DockDivider()
-
-                        DockIconBtn(Icons.Default.Mic, "Nota de voz", tint = TerracottaAccent) {
-                            triggerVoiceCapture()
-                        }
-                        DockIconBtn(Icons.Default.AddPhotoAlternate, "Adjuntar foto") {
-                            photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        }
-                        DockIconBtn(Icons.Default.DocumentScanner, "Escanear Lens") {
-                            saveBeforeLeaving(onOpenLens)
                         }
                     }
                 }
@@ -997,9 +1000,11 @@ fun EntryEditScreen(
                             }
                         }
 
-                        val weatherContext = realWeather.temperature?.let { " · $it°" }.orEmpty()
+                        val noteDate = existingEntryDetail?.entry?.takeIf { it.id == entryId }?.journalDate
                         Text(
-                            text = dateFormat.format(Date()) + weatherContext,
+                            text = dateFormat.format(noteDate?.let { Date(it) } ?: Date()),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1110,45 +1115,6 @@ fun EntryEditScreen(
                                 )
                             }
 
-                            // Row 3: Etiquetas inline + More properties toggle
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .horizontalScroll(rememberScrollState()),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Text(
-                                        text = "Etiquetas",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.width(67.dp)
-                                    )
-                                    if (tagsList.isNotEmpty()) {
-                                        tagsList.forEach { tag ->
-                                            Surface(
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                            ) {
-                                                Text(
-                                                    text = "#$tag",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
                             // Expanded properties (Mood, Tag input, Contacts, Internal Sections)
                             Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f))
@@ -1168,37 +1134,24 @@ fun EntryEditScreen(
 
                                 Spacer(modifier = Modifier.height(10.dp))
 
+                                Text(
+                                    text = "Etiquetas",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 if (tagsList.isNotEmpty()) {
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         tagsList.forEach { tag ->
-                                            key(tag) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(6.dp),
-                                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                                ) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp)
-                                                    ) {
-                                                        Text("#$tag", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                                        Spacer(modifier = Modifier.width(4.dp))
-                                                        Icon(
-                                                            Icons.Default.Close,
-                                                            contentDescription = "Quitar etiqueta",
-                                                            tint = MaterialTheme.colorScheme.primary,
-                                                            modifier = Modifier
-                                                                .size(13.dp)
-                                                                .clickable { tagsList.remove(tag) }
-                                                        )
-                                                    }
+                                            androidx.compose.material3.InputChip(
+                                                selected = true,
+                                                onClick = { tagsList.remove(tag) },
+                                                label = { Text(tag, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                                trailingIcon = {
+                                                    Icon(Icons.Default.Close, "Quitar etiqueta $tag", Modifier.size(18.dp))
                                                 }
-                                            }
+                                            )
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(6.dp))
                                 }
 
                                 Row(
@@ -1216,8 +1169,8 @@ fun EntryEditScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     IconButton(
                                         onClick = {
-                                            val clean = newTagInput.trim().removePrefix("#")
-                                            if (clean.isNotBlank() && clean !in tagsList) {
+                                            val clean = newTagInput.trim().removePrefix("#").trim()
+                                            if (clean.isNotBlank() && tagsList.none { it.equals(clean, ignoreCase = true) }) {
                                                 tagsList.add(clean)
                                                 newTagInput = ""
                                             }
@@ -1788,8 +1741,8 @@ private fun DockIconBtn(
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     onClick: () -> Unit
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(38.dp)) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(18.dp))
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -1798,7 +1751,7 @@ private fun DockTextBtn(label: String, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-        modifier = Modifier.height(36.dp)
+        modifier = Modifier.height(48.dp)
     ) {
         Text(
             text = label,
