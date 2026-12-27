@@ -54,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,7 +87,8 @@ fun GoogleNotificationsScreen(
     val reminders by viewModel.allReminders.collectAsState()
     val telemetry by viewModel.telemetry.collectAsState()
     val calendarEvents by viewModel.upcomingCalendarEvents.collectAsState()
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(Unit) { viewModel.refreshCalendarEvents() }
 
@@ -236,7 +238,7 @@ fun GoogleNotificationsScreen(
                     }
                 }
             } else {
-                items(calendarEvents, key = { "cal_${it.id}" }) { event ->
+                items(calendarEvents, key = { "cal_${it.id}_${it.startMillis}" }) { event ->
                     val timeFormat = remember { SimpleDateFormat("EEEE d, HH:mm", Locale.getDefault()) }
                     Surface(
                         shape = RoundedCornerShape(18.dp),
@@ -373,10 +375,7 @@ fun GoogleNotificationsScreen(
                             }
 
                             IconButton(
-                                onClick = {
-                                    viewModel.deleteReminder(reminder.id)
-                                    Toast.makeText(context, "Tarea eliminada", Toast.LENGTH_SHORT).show()
-                                }
+                                onClick = { pendingDeleteId = reminder.id }
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
@@ -392,29 +391,47 @@ fun GoogleNotificationsScreen(
         }
     }
 
-    if (showAddDialog) {
-        var titleText by remember { mutableStateOf("") }
-        var categoryText by remember { mutableStateOf("Personal") }
-        var syncWithCalendar by remember { mutableStateOf(true) }
+    reminders.firstOrNull { it.id == pendingDeleteId }?.let { reminder ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteId = null },
+            title = { Text("¿Eliminar tarea?") },
+            text = { Text(reminder.title) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeleteId = null
+                    viewModel.deleteReminder(reminder.id)
+                }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteId = null }) { Text("Cancelar") } }
+        )
+    }
 
-        val calendar = remember { Calendar.getInstance() }
-        var selectedCalendar by remember { mutableStateOf(calendar) }
-        var dateFormatted by remember {
-            mutableStateOf(SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(calendar.time))
+    if (showAddDialog) {
+        var titleText by rememberSaveable { mutableStateOf("") }
+        var categoryText by rememberSaveable { mutableStateOf("Personal") }
+        var syncWithCalendar by rememberSaveable { mutableStateOf(false) }
+        var showTimeError by rememberSaveable { mutableStateOf(false) }
+        var scheduledTime by rememberSaveable {
+            mutableStateOf(Calendar.getInstance().apply {
+                add(Calendar.HOUR_OF_DAY, 1)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis)
         }
-        var timeFormatted by remember {
-            mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(calendar.time))
-        }
+        val selectedCalendar = Calendar.getInstance().apply { timeInMillis = scheduledTime }
+        val dateFormatted = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(selectedCalendar.time)
+        val timeFormatted = SimpleDateFormat("HH:mm", Locale.getDefault()).format(selectedCalendar.time)
+        val canWriteCalendar = viewModel.calendarSyncManager.hasCalendarWritePermission()
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Nueva Tarea con Hora") },
+            title = { Text("Nueva tarea") },
             text = {
                 Column {
                     OutlinedTextField(
                         value = titleText,
                         onValueChange = { titleText = it },
-                        label = { Text("Título de la tarea") },
+                        label = { Text("Título") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -424,7 +441,7 @@ fun GoogleNotificationsScreen(
                     OutlinedTextField(
                         value = categoryText,
                         onValueChange = { categoryText = it },
-                        label = { Text("Categoría (Personal, Trabajo, Salud)") },
+                        label = { Text("Categoría") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -432,7 +449,7 @@ fun GoogleNotificationsScreen(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = "Fecha y hora de recordatorio:",
+                        text = "Fecha y hora",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -448,15 +465,17 @@ fun GoogleNotificationsScreen(
                                 val dp = DatePickerDialog(
                                     context,
                                     { _, year, month, dayOfMonth ->
-                                        selectedCalendar.set(Calendar.YEAR, year)
-                                        selectedCalendar.set(Calendar.MONTH, month)
-                                        selectedCalendar.set(Calendar.DAY_OF_MONTH, dayOfMonth)
-                                        dateFormatted = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(selectedCalendar.time)
+                                        scheduledTime = (selectedCalendar.clone() as Calendar).apply {
+                                            set(Calendar.DAY_OF_MONTH, 1)
+                                            set(year, month, dayOfMonth)
+                                        }.timeInMillis
+                                        showTimeError = false
                                     },
                                     selectedCalendar.get(Calendar.YEAR),
                                     selectedCalendar.get(Calendar.MONTH),
                                     selectedCalendar.get(Calendar.DAY_OF_MONTH)
                                 )
+                                dp.datePicker.minDate = System.currentTimeMillis()
                                 dp.show()
                             },
                             modifier = Modifier.weight(1f)
@@ -471,9 +490,11 @@ fun GoogleNotificationsScreen(
                                 val tp = TimePickerDialog(
                                     context,
                                     { _, hourOfDay, minute ->
-                                        selectedCalendar.set(Calendar.HOUR_OF_DAY, hourOfDay)
-                                        selectedCalendar.set(Calendar.MINUTE, minute)
-                                        timeFormatted = SimpleDateFormat("HH:mm", Locale.getDefault()).format(selectedCalendar.time)
+                                        scheduledTime = (selectedCalendar.clone() as Calendar).apply {
+                                            set(Calendar.HOUR_OF_DAY, hourOfDay)
+                                            set(Calendar.MINUTE, minute)
+                                        }.timeInMillis
+                                        showTimeError = false
                                     },
                                     selectedCalendar.get(Calendar.HOUR_OF_DAY),
                                     selectedCalendar.get(Calendar.MINUTE),
@@ -491,15 +512,18 @@ fun GoogleNotificationsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { syncWithCalendar = !syncWithCalendar },
+                    if (showTimeError) {
+                        Text("Elige una hora futura.", color = MaterialTheme.colorScheme.error)
+                    }
+
+                    if (canWriteCalendar) Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Añadir al Calendario de Android",
+                            text = "Copiar al calendario de Android",
+                            modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -513,21 +537,27 @@ fun GoogleNotificationsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        if (titleText.isNotBlank()) {
-                            val scheduledTime = selectedCalendar.timeInMillis
-                            viewModel.addReminder(titleText, categoryText, scheduledTime)
+                        if (scheduledTime <= System.currentTimeMillis()) {
+                            showTimeError = true
+                        } else {
+                            val title = titleText.trim()
+                            val category = categoryText.trim().ifEmpty { "Personal" }
+                            val due = scheduledTime
+                            viewModel.addReminder(title, category, due)
 
-                            if (syncWithCalendar) {
+                            if (canWriteCalendar && syncWithCalendar) {
                                 scope.launch {
                                     val uri = viewModel.calendarSyncManager.addEventToCalendar(
-                                        title = titleText,
-                                        description = "Categoría: $categoryText",
-                                        startMillis = scheduledTime,
+                                        title = title,
+                                        description = "Categoría: $category",
+                                        startMillis = due,
                                         durationMinutes = 60
                                     )
                                     if (uri != null) {
                                         viewModel.refreshCalendarEvents()
-                                        Toast.makeText(context, "Sincronizado con el Calendario de Android", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Copiada al calendario de Android", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, "No se pudo copiar al calendario", Toast.LENGTH_LONG).show()
                                     }
                                 }
                             }
@@ -535,9 +565,10 @@ fun GoogleNotificationsScreen(
                             showAddDialog = false
                         }
                     },
+                    enabled = titleText.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
-                    Text("Guardar Tarea")
+                    Text("Guardar")
                 }
             },
             dismissButton = {

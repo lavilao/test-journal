@@ -32,6 +32,9 @@ class CalendarSyncManager(private val context: Context) {
         return ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
     }
 
+    fun hasCalendarWritePermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
     /** Both calendar permissions, to request together in one dialog. */
     fun requiredCalendarPermissions(): Array<String> {
         return arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
@@ -97,10 +100,10 @@ class CalendarSyncManager(private val context: Context) {
         durationMinutes: Int = 60,
         location: String? = null
     ): Uri? = withContext(Dispatchers.IO) {
-        if (!hasCalendarPermission()) return@withContext null
+        if (!hasCalendarPermission() || !hasCalendarWritePermission()) return@withContext null
 
         try {
-            val primaryCalendarId = getPrimaryCalendarId() ?: 1L
+            val primaryCalendarId = getPrimaryCalendarId() ?: return@withContext null
             val values = ContentValues().apply {
                 put(CalendarContract.Events.DTSTART, startMillis)
                 put(CalendarContract.Events.DTEND, startMillis + durationMinutes * 60 * 1000L)
